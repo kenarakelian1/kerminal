@@ -1,0 +1,35 @@
+appId: com.kerminal.app
+productName: Kerminal
+copyright: Copyright © 2026 Kerminal
+
+directories:
+  output: dist
+  buildResources: build
+
+# Only ship the built output + manifest; native deps are resolved from
+# node_modules and unpacked below.
+files:
+  - out/**
+  - package.json
+
+# node-pty is a native module; it must live outside the asar archive so its
+# .node binary can be loaded at runtime.
+asarUnpack:
+  - "**/node_modules/node-pty/**"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  # Drop an icon.ico into build/ to brand the app; falls back to Electron's
+  # default if absent.
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Kerminal
+  artifactName: ${productName}-${version}-Setup.${ext}
