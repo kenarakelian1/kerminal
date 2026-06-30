@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;" />
+  <title>Kerminal</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Custom frameless titlebar (draggable) -->
+  <header id="titlebar">
+    <div class="title-left">
+      <span class="logo">▦</span>
+      <span class="title-text">Kerminal</span>
+    </div>
+    <div class="title-actions">
+      <button id="btn-settings" class="title-btn" title="Settings (Ctrl+,)">⚙</button>
+      <button id="btn-min" class="title-btn" title="Minimize">─</button>
+      <button id="btn-max" class="title-btn" title="Maximize">▢</button>
+      <button id="btn-close" class="title-btn close" title="Close">✕</button>
+    </div>
+  </header>
+
+  <!-- Terminal viewport -->
+  <main id="terminal-host"></main>
+
+  <!-- Settings drawer -->
+  <aside id="settings-panel" class="hidden">
+    <div class="settings-header">
+      <h2>Settings</h2>
+      <button id="btn-close-settings" class="title-btn">✕</button>
+    </div>
+    <div class="settings-body">
+      <section>
+        <h3>Theme</h3>
+        <label class="row">
+          <span>Preset</span>
+          <select id="theme-select"></select>
+        </label>
+      </section>
+
+      <section>
+        <h3>Transparency &amp; Background</h3>
+        <label class="row">
+          <span>Opacity</span>
+          <input type="range" id="opacity" min="0.3" max="1" step="0.01" />
+          <output id="opacity-val"></output>
+        </label>
+        <label class="row checkbox">
+          <input type="checkbox" id="blur" />
+          <span>Acrylic background blur</span>
+        </label>
+      </section>
+
+      <section>
+        <h3>Font</h3>
+        <label class="row">
+          <span>Family</span>
+          <input type="text" id="font-family" />
+        </label>
+        <label class="row">
+          <span>Size</span>
+          <input type="number" id="font-size" min="8" max="40" />
+        </label>
+        <label class="row">
+          <span>Line height</span>
+          <input type="number" id="line-height" min="1" max="2.5" step="0.05" />
+        </label>
+      </section>
+
+      <section>
+        <h3>Cursor</h3>
+        <label class="row">
+          <span>Style</span>
+          <select id="cursor-style">
+            <option value="bar">Bar</option>
+            <option value="block">Block</option>
+            <option value="underline">Underline</option>
+          </select>
+        </label>
+        <label class="row checkbox">
+          <input type="checkbox" id="cursor-blink" />
+          <span>Blink</span>
+        </label>
+      </section>
+
+      <section>
+        <h3>Colors</h3>
+        <p class="hint">Override individual palette colors. Leave to use the preset.</p>
+        <div id="color-grid" class="color-grid"></div>
+      </section>
+
+      <div class="settings-footer">
+        <button id="btn-reset" class="ghost">Reset to defaults</button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

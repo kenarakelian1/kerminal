@@ -1,0 +1,150 @@
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { WebLinksAddon } from '@xterm/addon-web-links'
+import { SearchAddon } from '@xterm/addon-search'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
+import { ImageAddon } from '@xterm/addon-image'
+import { WebglAddon } from '@xterm/addon-webgl'
+
+const api = window.kerminal
+
+export function createTerminal(host) {
+  const term = new Terminal({
+    allowProposedApi: true,        // required by unicode11 + image addons
+    allowTransparency: true,       // let the CSS tint/opacity layer show through
+    cursorBlink: true,
+    cursorStyle: 'bar',
+    fontFamily: 'Cascadia Code, Consolas, monospace',
+    fontSize: 14,
+    lineHeight: 1.2,
+    scrollback: 5000,
+    macOptionIsMeta: true,
+    theme: { background: 'rgba(0,0,0,0)' }
+  })
+
+  const fit = new FitAddon()
+  const search = new SearchAddon()
+  const unicode = new Unicode11Addon()
+  const image = new ImageAddon()
+
+  term.loadAddon(fit)
+  term.loadAddon(search)
+  term.loadAddon(unicode)
+  term.unicode.activeVersion = '11'
+  term.loadAddon(image)
+
+  // Clickable links -> open in the system default browser.
+  term.loadAddon(new WebLinksAddon((event, uri) => {
+    event.preventDefault()
+    api.links.open(uri)
+  }))
+
+  term.open(host)
+
+  // WebGL renderer for speed; gracefully degrade if the context is lost.
+  try {
+    const webgl = new WebglAddon()
+    webgl.onContextLoss(() => webgl.dispose())
+    term.loadAddon(webgl)
+  } catch (err) {
+    console.warn('WebGL renderer unavailable, falling back to canvas:', err)
+  }
+
+  // ---- PTY wiring ----
+  api.pty.start()
+  api.pty.onData((data) => term.write(data))
+  api.pty.onExit(() => term.write('\r\n\x1b[2m[process exited]\x1b[0m\r\n'))
+  term.onData((data) => api.pty.write(data))
+
+  const syncSize = () => {
+    fit.fit()
+    api.pty.resize(term.cols, term.rows)
+  }
+  const ro = new ResizeObserver(() => syncSize())
+  ro.observe(host)
+  requestAnimationFrame(syncSize)
+
+  wireClipboard(term)
+  wireImageDrop(term, host)
+
+  return { term, fit, search, syncSize }
+}
+
+// Insert text into the active shell as if typed (quoted if it has spaces).
+function insertPath(term, path) {
+  const needsQuote = /\s/.test(path)
+  api.pty.write(needsQuote ? `"${path}"` : path)
+}
+
+// Copy/paste handling, including pasting images from the clipboard.
+function wireClipboard(term) {
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown') return true
+    const ctrl = e.ctrlKey
+    const shift = e.shiftKey
+    const key = e.key.toLowerCase()
+
+    // Ctrl+Shift+C / Ctrl+C-with-selection => copy
+    if (ctrl && (shift || term.hasSelection()) && key === 'c') {
+      const sel = term.getSelection()
+      if (sel) {
+        api.clipboard.writeText(sel)
+        if (shift) return false   // Ctrl+Shift+C never reaches the shell
+        // plain Ctrl+C with selection: copy, don't send SIGINT
+        return false
+      }
+      return true                 // no selection: let Ctrl+C be SIGINT
+    }
+
+    // Ctrl+V / Ctrl+Shift+V => paste (image-aware)
+    if (ctrl && key === 'v') {
+      pasteSmart(term)
+      return false
+    }
+    return true
+  })
+}
+
+async function pasteSmart(term) {
+  // Prefer an image on the clipboard; fall back to text.
+  try {
+    const img = await api.clipboard.readImage()
+    if (img && img.path) {
+      insertPath(term, img.path)
+      toast(`Pasted image → ${img.path}`)
+      return
+    }
+  } catch { /* fall through to text */ }
+  const text = await api.clipboard.readText()
+  if (text) api.pty.write(text)
+}
+
+// Drag-and-drop image/files onto the terminal inserts their paths.
+function wireImageDrop(term, host) {
+  const stop = (e) => { e.preventDefault(); e.stopPropagation() }
+
+  host.addEventListener('dragover', (e) => { stop(e); host.classList.add('drag-over') })
+  host.addEventListener('dragleave', (e) => { stop(e); host.classList.remove('drag-over') })
+  host.addEventListener('drop', async (e) => {
+    stop(e)
+    host.classList.remove('drag-over')
+    const files = Array.from(e.dataTransfer?.files || [])
+    if (files.length) {
+      for (const f of files) {
+        // Electron exposes the real filesystem path on dropped files.
+        if (f.path) insertPath(term, f.path + ' ')
+      }
+      toast(`Inserted ${files.length} path(s)`)
+    }
+  })
+}
+
+let toastTimer = null
+export function toast(msg) {
+  const el = document.getElementById('toast')
+  if (!el) return
+  el.textContent = msg
+  el.classList.remove('hidden')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2200)
+}
