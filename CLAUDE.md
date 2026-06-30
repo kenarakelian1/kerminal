@@ -58,6 +58,28 @@ src/
 - **node-pty** is a native module; after changing the Electron version run
   `npm run rebuild`.
 
+## Packaging (Windows installer)
+
+`npm run package` builds and runs electron-builder to produce
+`dist/Kerminal-<version>-Setup.exe` (NSIS). Config is in `electron-builder.yml`.
+The app is unsigned; build with `CSC_IDENTITY_AUTO_DISCOVERY=false`.
+
+**Known issue — winCodeSign symlink failure.** electron-builder downloads the
+`winCodeSign` toolchain and extracts macOS `.dylib` symlinks, which Windows
+refuses without admin/Developer Mode:
+`ERROR: Cannot create symbolic link : A required privilege is not held`.
+The Windows tools still extract fine; only those 2 macOS symlinks fail, but the
+non-zero exit makes electron-builder discard the extraction. Fixes (any one):
+- Enable **Windows Developer Mode** (lets non-admins create symlinks), or run
+  the build from an **elevated** shell, then re-run packaging; or
+- Pre-seed the cache: extract the downloaded
+  `%LOCALAPPDATA%/electron-builder/Cache/winCodeSign/<tmp>.7z` and copy the tree
+  to `…/winCodeSign/winCodeSign-2.6.0/` (the stable path electron-builder looks
+  for), then re-run — it skips the failing extraction.
+
+No app icon is set yet (Electron default is used). Drop a `build/icon.ico` to
+brand the installer and exe.
+
 ## Verifying changes
 
 `npm run build` catches compile errors. To confirm the PTY actually works, check
