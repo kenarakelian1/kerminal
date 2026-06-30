@@ -18,12 +18,11 @@ asarUnpack:
   - "**/node_modules/node-pty/**"
 
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
         - x64
-  # Drop an icon.ico into build/ to brand the app; falls back to Electron's
-  # default if absent.
 
 nsis:
   oneClick: false
@@ -32,4 +31,6 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Kerminal
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
   artifactName: ${productName}-${version}-Setup.${ext}
