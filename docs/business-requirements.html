@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kerminal — Business Requirements</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#666; --rule:#e2e2e2; --code-bg:#f6f6f4; --accent:#7a5cff; }
+  html { -webkit-text-size-adjust:100%; }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    color: var(--ink); line-height: 1.65; font-size: 18px;
+    max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 6rem;
+    background:#fff;
+  }
+  h1,h2,h3 { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height:1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.35rem; margin: 2.6rem 0 .6rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
+  h3 { font-size: 1.08rem; margin: 1.6rem 0 .4rem; color:#333; }
+  p, li { font-size: 1.02rem; }
+  a { color: var(--accent); }
+  code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .86em;
+         background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+  pre { background: var(--code-bg); border:1px solid var(--rule); border-radius: 8px;
+        padding: 1rem 1.1rem; overflow-x: auto; }
+  pre code { background: none; padding: 0; font-size: .82rem; line-height:1.5; }
+  strong { color:#111; }
+  ol, ul { padding-left: 1.3rem; }
+  li { margin: .25rem 0; }
+  hr { border:0; border-top:1px solid var(--rule); margin: 2.5rem 0; }
+  .meta { color: var(--muted); font-family: -apple-system,"Segoe UI",Roboto,sans-serif;
+          font-size:.9rem; margin-bottom: 2rem; }
+  .meta strong { color: var(--ink); }
+  @media (max-width: 640px){ body{ font-size:17px; padding:2rem 1rem 4rem; } }
+  @media print {
+    body { max-width: none; font-size: 11pt; color:#000; padding:0; }
+    h2 { page-break-after: avoid; }
+    pre { page-break-inside: avoid; }
+    a { color:#000; text-decoration: underline; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Kerminal — Business Requirements</h1>
+<p class="meta"><strong>Date:</strong> 2026-07-07 &nbsp;·&nbsp; <strong>Status:</strong> Summary — derived from the shipped v1 terminal and the approved Settings-Sync design spec &nbsp;·&nbsp; <strong>Scope:</strong> product-level business/functional requirements (technical design lives in the settings-sync design spec).</p>
+
+<h2>Product vision</h2>
+<p>A <strong>Windows-first terminal built for AI coding</strong>, evolving into the client for a <strong>personal cross-machine control plane</strong> that keeps a solo developer's AI-coding environment consistent, secure, and drift-free across several non-identical machines.</p>
+
+<h2>Business drivers (the “why”)</h2>
+<ul>
+  <li>Work spans <strong>several machines (Windows + Linux)</strong> that are <strong>not identical</strong> and <strong>not reliably always-on</strong> (power outages).</li>
+  <li>Each machine <strong>drifts</strong>: different Claude Code settings, MCP configs, skills, env vars / API keys — and a growing set of <strong>different AI coding agents</strong> (Claude Code, Grok, later Codex / Gemini).</li>
+  <li>Keeping them in sync <strong>by hand is error-prone and constant</strong>. Eliminating that manual toil is the core business value.</li>
+</ul>
+
+<h2>Functional requirements</h2>
+
+<h3>A. Terminal (v1 — shipped)</h3>
+<ol>
+  <li>Real terminal running the local shell (PowerShell) with fast GPU rendering.</li>
+  <li><strong>Clickable links</strong> open in the default browser.</li>
+  <li><strong>Full theming</strong>, including <strong>window transparency</strong> and per-color control.</li>
+  <li><strong>Image + text clipboard</strong> in and out (paste a screenshot → temp file + path inserted; drag-and-drop files insert their paths).</li>
+  <li>Distributable as a <strong>branded Windows installer</strong>.</li>
+</ol>
+
+<h3>B. Settings-sync control plane (phase 1 — in progress)</h3>
+<ol start="6">
+  <li><strong>Hub</strong> — a single, always-on source of truth storing desired config, encrypted secrets, and the machine registry.</li>
+  <li><strong>Background agent</strong> inside Kerminal (system-tray + launch-on-login) that keeps syncing <strong>even when the terminal window is closed</strong>.</li>
+  <li><strong>Control panel</strong> UI listing machines, sync status, and drift resolution.</li>
+  <li><strong>Layered desired-state</strong> merge — <code>base → os:* → machine:*</code> — so non-identical machines get correct paths/shells instead of a blind file-copy.</li>
+  <li><strong>Templating</strong> for portability (<code>{{ home }}</code>, <code>{{ os }}</code>, <code>{{ sep }}</code>) — one definition renders correctly on each OS.</li>
+  <li><strong>Secret references</strong> (<code>${secret:NAME}</code>) — secret values never live in config content and never reach the hub in plaintext.</li>
+  <li><strong>Per-tool profiles</strong> (Claude Code, Grok, others). Adding an agent is a new profile, no schema change. Managed items can be <strong>whole directories</strong> (skills / MCP trees), and one canonical instruction document can render into each tool's expected filename (<code>CLAUDE.md</code> / <code>AGENTS.md</code> / <code>GEMINI.md</code> / …).</li>
+  <li><strong>Drift handling</strong> — locally changed files are <strong>flagged, never silently clobbered</strong>. The user chooses <strong>overwrite from hub</strong> or <strong>capture up</strong> (promote the local change into <code>base</code> / <code>os:*</code> / <code>machine:*</code>).</li>
+  <li><strong>Enroll / revoke machines</strong> as one-action panel operations.</li>
+</ol>
+
+<h2>Non-functional requirements</h2>
+<ul>
+  <li><strong>Security — zero-knowledge hub.</strong> Each machine holds two <em>separate</em> credentials: a <strong>machine token</strong> (authenticates the machine to the hub) and an <strong><code>age</code> identity</strong> (decrypts secrets locally). The hub can authenticate a machine but <strong>can never read its secrets</strong>. Secrets are stored as <code>age</code> ciphertext, decrypted only client-side. <strong>No home-rolled crypto</strong> — <code>age</code> is the audited backend.</li>
+  <li><strong>Reliability.</strong> The hub is authoritative and survives outages (laptops are replaceable clients). All disk writes are <strong>atomic (temp + rename) with a one-deep backup</strong>, so a crash mid-write never corrupts <code>settings.json</code>. Offline → keep last-known-good, retry with backoff; nothing breaks, updates just pause.</li>
+  <li><strong>Cost / operations.</strong> Solo-dev scale; optimize for <strong>low cost and low maintenance</strong> (Railway hub + Postgres). The zero-knowledge <code>age</code> vault is the default, behind a <strong>swappable interface</strong> so Infisical / Doppler / 1Password could back it later without changing the model.</li>
+  <li><strong>Platform.</strong> Windows + Linux machines. Secret identities held in the OS keychain (Windows Credential Manager / libsecret).</li>
+</ul>
+
+<h2>Scope &amp; phasing</h2>
+<ul>
+  <li><strong>In scope now — phase 1:</strong> settings / env sync (requirements 6–14).</li>
+  <li><strong>Later phases</strong> (same control plane): <strong>(2)</strong> scheduled tasks; <strong>(3)</strong> project registry / visibility.</li>
+  <li><strong>Out of scope:</strong> syncing project-local <code>.claude/settings.local.json</code>; real cross-machine end-to-end automation; deferred terminal <strong>AI features</strong> (chat panel, inline command suggestions, Warp-style command blocks).</li>
+</ul>
+
+<h2>Key open decision (build vs buy)</h2>
+<p>A verified build-vs-buy comparison found the <strong>hub + secrets vault</strong> (requirements 6–8, 11) could instead be satisfied by:</p>
+<ul>
+  <li><strong>SOPS + age</strong> (free, serverless, reuses the existing <code>age</code> / merge / template code) — lowest cost, keeps client-side encryption; or</li>
+  <li><strong>1Password <code>op</code> CLI</strong> (paid, but the only managed option with true zero-knowledge E2E; native <code>op://</code> references + templating + injection).</li>
+</ul>
+<p>Both would let the custom <strong>hub</strong> backend be retired while still meeting the zero-knowledge and low-cost goals. The design spec explicitly anticipates this (“swappable later”). Pricing figures for the managed options remain <strong>unverified</strong> and should be confirmed on vendor pricing pages before committing.</p>
+
+</body>
+</html>
