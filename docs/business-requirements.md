@@ -96,17 +96,15 @@ machines.
 
 ---
 
-## Key open decision (build vs buy)
+## Build vs buy — DECIDED (2026-07-07): retire the hub
 
-A verified build-vs-buy comparison found the **hub + secrets vault** (requirements
-6–8, 11) could instead be satisfied by:
+Verified build-vs-buy + pricing research established that the custom hub was the
+**only** option carrying a recurring monthly cost + ops burden, while GitHub
+already satisfies the "always-on authority" requirement for free. **Decision:
+retire the Fastify + Postgres hub; use a private Git repo + `age`-encrypted files
+as the source of truth**, keeping all of the `shared/` logic.
 
-- **SOPS + age** (free, serverless, reuses the existing `age` / merge / template
-  code) — lowest cost, keeps client-side encryption; or
-- **1Password `op` CLI** (paid, but the only managed option with true
-  zero-knowledge E2E; native `op://` references + templating + injection).
-
-Both would let the custom **hub** backend be retired while still meeting the
-zero-knowledge and low-cost goals. The design spec explicitly anticipates this
-("swappable later"). Pricing figures for the managed options remain **unverified**
-and should be confirmed on vendor pricing pages before committing.
+- Implemented per `docs/superpowers/plans/2026-07-07-retire-hub.md`.
+- $0/month, no server to secure, client-side `age` encryption preserved.
+- Managed alternatives (Doppler/Infisical free tiers, 1Password) remain a
+  drop-in swap behind the same interface if ever wanted.

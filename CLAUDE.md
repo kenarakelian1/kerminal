@@ -33,14 +33,36 @@ src/
   preload/
     index.js   contextBridge `window.kerminal` — the ONLY surface the renderer
                may touch (pty, links, clipboard, settings, window).
+    sync/           Settings-sync engine (cross-machine config/secrets):
+      repo.js         isomorphic-git transport (commit/read/list/pull/push).
+      vault.js        age secrets over the repo (enroll/revoke re-encryption).
+      applier.js      layer-merge -> template -> secret-inject -> atomic write
+      paths.js        + drift detection (locally-edited files flagged, not clobbered).
+      agent.js        SyncAgent: pull->apply loop, status, offline handling.
+      identity.js     age identity + git token via Electron safeStorage.
+      service.js      facade tying identity+repo+agent+vault together.
+    sync-ipc.js  ipcMain handlers bridging renderer <-> SyncService.
+    tray.js      system tray + launch-on-login (background sync).
+  preload/
+    index.js   contextBridge `window.kerminal` — the ONLY surface the renderer
+               may touch (pty, links, clipboard, settings, window, sync).
   renderer/
-    index.html      Custom titlebar + settings drawer markup. CSP lives here.
+    index.html      Custom titlebar + settings & sync drawer markup. CSP lives here.
     styles.css      Tinted/opacity surface via `--opacity` + color-mix.
     terminal.js     xterm + addons (fit, web-links, search, unicode11, image,
                     webgl), PTY wiring, image-aware paste, drag-drop paths.
     settings-ui.js  applyTheme(), settings panel controls, persistence.
+    sync-ui.js      Settings-sync control panel (status, config, machines, drift).
     main.js         Bootstrap.
+shared/          Pure logic reused by the sync engine (transport-agnostic):
+                 contract (scopes/REPO layout), merge, template, secret-ref, age.
 ```
+
+**Settings sync model:** a private Git repo is the always-on source of truth
+(no server — the hub was retired; see `docs/superpowers/plans/2026-07-07-retire-hub.md`).
+The agent pulls, deep-merges scoped layers (`base → os:* → machine:*`), renders
+templates, decrypts `age` secrets locally, and writes atomically. Config repo
+layout constants live in `shared/contract.js` (`REPO`).
 
 ## Gotchas (learned the hard way)
 
@@ -53,6 +75,15 @@ src/
   theme background `rgba(0,0,0,0)`); the visible tint/opacity comes from the CSS
   `--opacity` layer on `#terminal-host`/`#titlebar`. Don't set an opaque xterm
   background or transparency breaks.
+- **ESM-only deps in the CJS main bundle**: `age-encryption` is ESM-only, and
+  the main process bundles to CJS, so `require()`-ing it fails with
+  `ERR_REQUIRE_ESM`. It must be **excluded from `externalizeDepsPlugin`** in
+  `electron.vite.config.mjs` so Vite transpiles it into the bundle. `node-pty`
+  (native) and `isomorphic-git` (ships CJS) stay externalized.
+- **git change detection**: isomorphic-git's `statusMatrix` uses git's mtime
+  "racily-clean" optimization, which misses same-second edits (common in fast
+  tests). `repo.js` `commitAll` re-`add`s every file so detection is
+  content-based. Don't "optimize" it back to statusMatrix-for-staging.
 - **Dropped-file paths** use Electron's `File.path`, deprecated in Electron 31
   and removed in 32+. On an Electron bump, switch to `webUtils.getPathForFile`.
 - **node-pty** is a native module; after changing the Electron version run

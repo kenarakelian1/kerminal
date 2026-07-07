@@ -15,6 +15,7 @@
       <span class="title-text">Kerminal</span>
     </div>
     <div class="title-actions">
+      <button id="btn-sync" class="title-btn" title="Settings Sync">⟲</button>
       <button id="btn-settings" class="title-btn" title="Settings (Ctrl+,)">⚙</button>
       <button id="btn-min" class="title-btn" title="Minimize">─</button>
       <button id="btn-max" class="title-btn" title="Maximize">▢</button>
@@ -94,6 +95,47 @@
       <div class="settings-footer">
         <button id="btn-reset" class="ghost">Reset to defaults</button>
       </div>
+    </div>
+  </aside>
+
+  <!-- Settings-sync drawer -->
+  <aside id="sync-panel" class="hidden">
+    <div class="settings-header">
+      <h2>Settings Sync</h2>
+      <button id="btn-close-sync" class="title-btn">✕</button>
+    </div>
+    <div class="settings-body">
+      <section>
+        <h3>Status</h3>
+        <div id="sync-status" class="sync-status">Not configured</div>
+        <div class="row">
+          <button id="btn-sync-now" class="ghost">Sync now</button>
+          <button id="btn-enroll" class="ghost">Enroll this machine</button>
+        </div>
+        <div id="sync-drift" class="sync-drift"></div>
+      </section>
+
+      <section>
+        <h3>Configuration</h3>
+        <label class="row"><span>Repo URL</span>
+          <input type="text" id="sync-repo" placeholder="https://github.com/you/kerminal-config.git" /></label>
+        <label class="row"><span>Machine</span>
+          <input type="text" id="sync-machine" placeholder="thinkpad" /></label>
+        <label class="row"><span>Token</span>
+          <input type="password" id="sync-token" placeholder="GitHub PAT (repo scope)" /></label>
+        <div class="row"><button id="btn-sync-save" class="ghost">Save &amp; connect</button></div>
+      </section>
+
+      <section>
+        <h3>Machines</h3>
+        <div id="sync-machines" class="sync-machines"></div>
+      </section>
+
+      <section>
+        <h3>This machine's public key</h3>
+        <p class="hint">Share this to enroll from another machine.</p>
+        <code id="sync-pubkey" class="sync-pubkey">—</code>
+      </section>
     </div>
   </aside>
 

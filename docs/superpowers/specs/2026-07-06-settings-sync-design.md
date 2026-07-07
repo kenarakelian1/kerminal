@@ -1,7 +1,12 @@
 # Settings Sync — Design Spec (Phase 1)
 
 **Date:** 2026-07-06
-**Status:** Approved design, pre-implementation
+**Status:** ⚠️ SUPERSEDED (2026-07-07) — the **hub** (§2.1 Fastify+Postgres, §5
+Postgres schema, §6 HTTP API) was retired in favor of a private Git repo +
+`age`-encrypted files as the transport. The sync *model* (layered merge,
+templating, secret refs, zero-knowledge `age`, drift handling) is unchanged and
+still current. See `docs/superpowers/plans/2026-07-07-retire-hub.md` and
+`docs/business-requirements.md`.
 **Home:** Built into **kerminal** (Electron). This is phase 1 of a larger
 cross-machine control plane.
 

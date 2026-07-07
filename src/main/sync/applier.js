@@ -57,7 +57,8 @@ function writeAtomic(target, content) {
 //   clean    — on-disk already equals desired, no write
 //   updated  — on-disk matched our last write, overwrote with new desired
 //   drift    — on-disk differs from both desired and our last write; NOT touched
-export function applyItem(item, content, { os, home, lastChecksum = null }) {
+// `force: true` overwrites even a drifted file (used by "overwrite from hub").
+export function applyItem(item, content, { os, home, lastChecksum = null, force = false }) {
   const target = resolveTarget(item.targetTemplate, templateVars(os, home))
   const desired = checksum(content)
   const onDisk = fs.existsSync(target) ? fs.readFileSync(target, 'utf-8') : null
@@ -68,7 +69,7 @@ export function applyItem(item, content, { os, home, lastChecksum = null }) {
   }
   const current = checksum(onDisk)
   if (current === desired) return { key: item.key, target, status: 'clean', checksum: desired }
-  if (lastChecksum && current === lastChecksum) {
+  if (force || (lastChecksum && current === lastChecksum)) {
     writeAtomic(target, content)
     return { key: item.key, target, status: 'updated', checksum: desired }
   }

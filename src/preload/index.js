@@ -40,5 +40,17 @@ contextBridge.exposeInMainWorld('kerminal', {
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
     close: () => ipcRenderer.send('window:close')
+  },
+
+  sync: {
+    getStatus: () => ipcRenderer.invoke('sync:get-status'),
+    getConfig: () => ipcRenderer.invoke('sync:get-config'),
+    setConfig: (cfg) => ipcRenderer.invoke('sync:set-config', cfg),
+    now: () => ipcRenderer.invoke('sync:now'),
+    machines: () => ipcRenderer.invoke('sync:machines'),
+    enrollSelf: () => ipcRenderer.invoke('sync:enroll-self'),
+    revoke: (name) => ipcRenderer.invoke('sync:revoke', name),
+    resolveDrift: (key, choice) => ipcRenderer.invoke('sync:resolve-drift', { key, choice }),
+    pubkey: () => ipcRenderer.invoke('sync:pubkey')
   }
 })

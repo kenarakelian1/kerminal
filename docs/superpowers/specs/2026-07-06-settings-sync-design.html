@@ -43,7 +43,7 @@
 <body>
 
 <h1>Settings Sync — Design Spec (Phase 1)</h1>
-<p class="meta"><strong>Date:</strong> 2026-07-06 &nbsp;·&nbsp; <strong>Status:</strong> Approved design, pre-implementation &nbsp;·&nbsp; <strong>Home:</strong> Built into <strong>kerminal</strong> (Electron). Phase 1 of a larger cross-machine control plane.</p>
+<p class="meta"><strong>Date:</strong> 2026-07-06 &nbsp;·&nbsp; <strong>Status:</strong> ⚠️ SUPERSEDED (2026-07-07) — the <strong>hub</strong> (§2.1 Fastify+Postgres, §5 schema, §6 HTTP API) was retired for a private Git repo + <code>age</code>-encrypted files. The sync <em>model</em> (layered merge, templating, secret refs, zero-knowledge <code>age</code>, drift handling) is unchanged. See <code>docs/superpowers/plans/2026-07-07-retire-hub.md</code>. &nbsp;·&nbsp; <strong>Home:</strong> Built into <strong>kerminal</strong> (Electron).</p>
 
 <h2>1. Problem</h2>
 <p>Work spans several machines (Windows and Linux) that are <em>not</em> identical and <em>not</em> reliably always-on (power outages). Each machine drifts: different Claude Code settings, MCP configs, skills, env vars / API keys, and increasingly different AI coding agents (Claude Code, Grok / “grok build”, others later). Keeping them in sync by hand is error-prone and constant.</p>
