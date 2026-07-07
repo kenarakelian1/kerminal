@@ -6,9 +6,12 @@ import * as pty from 'node-pty'
 import {
   loadSettings, saveSettings, resolveTheme, PRESET_THEMES
 } from './store.js'
+import { registerSyncIpc } from './sync-ipc.js'
+import { createTray, setLaunchOnLogin } from './tray.js'
 
 let mainWindow = null
 let ptyProcess = null
+let syncService = null
 
 function defaultShell() {
   const s = loadSettings()
@@ -103,6 +106,15 @@ function createWindow() {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
+  // When sync is configured, closing the window hides to tray so the background
+  // agent keeps running. "Quit" from the tray sets app.isQuitting and exits.
+  mainWindow.on('close', (e) => {
+    if (!app.isQuitting && syncService?.isConfigured()) {
+      e.preventDefault()
+      mainWindow.hide()
+    }
+  })
+
   mainWindow.on('closed', () => {
     mainWindow = null
     if (ptyProcess) { try { ptyProcess.kill() } catch { /* noop */ } ptyProcess = null }
@@ -193,13 +205,30 @@ ipcMain.on('window:close', () => mainWindow?.close())
 // ---------------------------------------------------------------------------
 // App lifecycle
 // ---------------------------------------------------------------------------
+function showWindow() {
+  if (!mainWindow) return createWindow()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
 app.whenReady().then(() => {
   createWindow()
+
+  // Settings sync: register IPC, start the background agent, add a tray icon.
+  syncService = registerSyncIpc()
+  syncService.init().catch((err) => console.error('[kerminal] sync init failed:', err))
+  createTray({ onOpen: showWindow, onSyncNow: () => syncService.syncNow().catch(() => {}) })
+  setLaunchOnLogin(true)
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
+app.on('before-quit', () => { app.isQuitting = true; syncService?.stop() })
+
 app.on('window-all-closed', () => {
+  // When sync is configured the window hides to tray instead of closing, so this
+  // only fires in the unconfigured case — then quitting is correct.
   if (process.platform !== 'darwin') app.quit()
 })

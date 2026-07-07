@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings Sync — Design Spec (Phase 1)</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#666; --rule:#e2e2e2; --code-bg:#f6f6f4; --accent:#7a5cff; }
+  html { -webkit-text-size-adjust:100%; }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    color: var(--ink); line-height: 1.65; font-size: 18px;
+    max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 6rem;
+    background:#fff;
+  }
+  h1,h2,h3 { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height:1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.35rem; margin: 2.6rem 0 .6rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
+  h3 { font-size: 1.08rem; margin: 1.6rem 0 .4rem; color:#333; }
+  p, li { font-size: 1.02rem; }
+  a { color: var(--accent); }
+  code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .86em;
+         background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+  pre { background: var(--code-bg); border:1px solid var(--rule); border-radius: 8px;
+        padding: 1rem 1.1rem; overflow-x: auto; }
+  pre code { background: none; padding: 0; font-size: .82rem; line-height:1.5; }
+  strong { color:#111; }
+  ul { padding-left: 1.3rem; }
+  li { margin: .25rem 0; }
+  hr { border:0; border-top:1px solid var(--rule); margin: 2.5rem 0; }
+  .meta { color: var(--muted); font-family: -apple-system,"Segoe UI",Roboto,sans-serif;
+          font-size:.9rem; margin-bottom: 2rem; }
+  .meta strong { color: var(--ink); }
+  @media (max-width: 640px){ body{ font-size:17px; padding:2rem 1rem 4rem; } }
+  @media print {
+    body { max-width: none; font-size: 11pt; color:#000; padding:0; }
+    h2 { page-break-after: avoid; }
+    pre { page-break-inside: avoid; }
+    a { color:#000; text-decoration: underline; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Settings Sync — Design Spec (Phase 1)</h1>
+<p class="meta"><strong>Date:</strong> 2026-07-06 &nbsp;·&nbsp; <strong>Status:</strong> ⚠️ SUPERSEDED (2026-07-07) — the <strong>hub</strong> (§2.1 Fastify+Postgres, §5 schema, §6 HTTP API) was retired for a private Git repo + <code>age</code>-encrypted files. The sync <em>model</em> (layered merge, templating, secret refs, zero-knowledge <code>age</code>, drift handling) is unchanged. See <code>docs/superpowers/plans/2026-07-07-retire-hub.md</code>. &nbsp;·&nbsp; <strong>Home:</strong> Built into <strong>kerminal</strong> (Electron).</p>
+
+<h2>1. Problem</h2>
+<p>Work spans several machines (Windows and Linux) that are <em>not</em> identical and <em>not</em> reliably always-on (power outages). Each machine drifts: different Claude Code settings, MCP configs, skills, env vars / API keys, and increasingly different AI coding agents (Claude Code, Grok / “grok build”, others later). Keeping them in sync by hand is error-prone and constant.</p>
+<p>This spec covers <strong>phase 1 only: settings / env sync</strong>. Two later phases (scheduled tasks, project registry/visibility) reuse the same control plane but are out of scope here.</p>
+<h3>Build order (whole system)</h3>
+<ol>
+  <li><strong>Control plane + settings/env sync</strong> ← this spec</li>
+  <li>Scheduled tasks</li>
+  <li>Project registry / visibility</li>
+</ol>
+<p>Each phase ships and earns its keep before the next begins.</p>
+
+<h2>2. Architecture</h2>
+<p>Three pieces:</p>
+<h3>2.1 Hub (Railway, always-on)</h3>
+<p>The single source of truth. Small HTTP + WebSocket API over Postgres. Survives power outages, so it is the authority; laptops are replaceable clients. Stores desired config, encrypted secrets, and the machine registry.</p>
+<h3>2.2 Agent (background process inside kerminal)</h3>
+<p>Runs even when the terminal window is closed (system-tray + launch-on-login). It reports machine status over a WebSocket, pulls desired config on an interval and on push-triggers, renders it for <em>this</em> machine (OS-aware), and writes it to disk atomically, keeping a one-deep backup of what it replaced.</p>
+<h3>2.3 Control panel (new kerminal UI)</h3>
+<p>A panel inside kerminal listing machines + sync status, showing/editing managed config, and resolving drift. Later phases add tasks and projects to the same panel.</p>
+<h3>2.4 Trust model</h3>
+<p>Each machine enrolls once and receives two <strong>separate</strong> credentials: a <strong>machine token</strong> (authenticates the machine to the hub) and an <strong><code>age</code> identity</strong> (decrypts secrets locally). Separate on purpose — the hub can authenticate a machine without ever being able to read its secrets (zero-knowledge hub).</p>
+
+<h2>3. Settings sync model</h2>
+<p>The machines aren’t identical, so blind file-copy would break paths and shells. The model borrows chezmoi’s layering idea.</p>
+<h3>3.1 Layered desired-state</h3>
+<p>Every managed config value is stored at one scope and deep-merged by the agent in order for the local machine:</p>
+<pre><code>base                         (shared everywhere)
+  → os:windows | os:linux    (OS-specific overrides)
+    → machine:&lt;name&gt;         (this-machine-only overrides)</code></pre>
+<h3>3.2 Templating for portability</h3>
+<p>File contents may contain placeholders resolved <strong>locally</strong> by the agent, so one <code>base</code> definition renders correctly on both OSes: <code>{{ home }}</code> (home dir), <code>{{ os }}</code> (<code>windows</code>|<code>linux</code>), <code>{{ sep }}</code> (path separator).</p>
+<h3>3.3 Secret references, not values</h3>
+<p>A managed file references a secret as <code>${secret:ANTHROPIC_API_KEY}</code>. The agent substitutes the decrypted value at apply-time. Secret values never live in config content, never on the hub in plaintext.</p>
+<h3>3.4 Managed config is per-tool (not Claude-only)</h3>
+<p>Managed config is a collection of <strong>tool profiles</strong> — each a named bundle of managed paths + secret refs. Adding a new agent is a new profile, no schema change.</p>
+<ul>
+  <li><strong>Claude Code</strong> — <code>~/.claude/CLAUDE.md</code>; <code>~/.claude/settings.json</code> (permissions / allow-lists); <strong>MCP server configs</strong> (<code>~/.claude.json</code> / <code>.mcp.json</code>); <strong>skills settings</strong> — <code>~/.claude/skills/</code> as a <strong>directory subtree</strong>; Claude env vars (via secret refs where sensitive).</li>
+  <li><strong>Grok / grok build</strong> — its own config dir + keys.</li>
+  <li><strong>Others later</strong> (Codex, Gemini CLI, …) — drop in a profile.</li>
+</ul>
+<p>Two consequences designed in from the start:</p>
+<ol>
+  <li><strong>Managed items can be directories, not just files.</strong> Skills and MCP bundles are trees; the agent syncs subtrees with per-file checksums.</li>
+  <li><strong>Shared instructions, rendered per tool.</strong> One <em>canonical</em> global-instruction document in the hub can render into each tool’s expected filename (<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>, Grok’s equivalent). One edit propagates everywhere. Optional per-tool — you may also manage them separately if you want them to diverge.</li>
+</ol>
+<p><strong>Not managed in phase 1:</strong> project-local <code>.claude/settings.local.json</code> stays machine-local and is never synced.</p>
+<h3>3.5 Direction and conflicts</h3>
+<p>Hub is authoritative (pull-dominant). The agent checksums local files. <strong>Clean file</strong> → write atomically (temp + rename), back up prior version. <strong>Drifted file</strong> (changed locally) → flagged in the panel, <strong>not</strong> silently clobbered. You choose <strong>overwrite from hub</strong> or <strong>capture up</strong> (promote the local change into <code>base</code> / <code>os:*</code> / <code>machine:*</code>).</p>
+
+<h2>4. Secrets vault (<code>age</code>)</h2>
+<p>We do not roll our own crypto. <a href="https://github.com/FiloSottile/age"><code>age</code></a> (small, audited, multi-recipient) is the backend.</p>
+<ul>
+  <li>Hub stores each secret as an <code>age</code> ciphertext encrypted to <strong>all currently authorized machine public keys</strong>. Hub never holds plaintext.</li>
+  <li>Agent pulls ciphertext, decrypts with its local <code>age</code> identity (OS keychain: Windows Credential Manager / libsecret on Linux), and injects values only at apply-time. Decrypted values are never written back to the hub and never persisted in plaintext beyond the target file you already intended.</li>
+  <li><strong>Enroll:</strong> from an existing machine’s panel, approve the new machine’s public key; hub re-encrypts secrets to include it.</li>
+  <li><strong>Revoke:</strong> remove the key, rotate affected secrets, re-encrypt. One action in the panel.</li>
+</ul>
+<p>Swappable later: the same interface can front Infisical/Doppler if desired. For a solo dev across a few machines, the zero-knowledge <code>age</code> vault is the default.</p>
+
+<h2>5. Data model (Postgres, hub)</h2>
+<ul>
+  <li><code>machines</code> — id, name, os, age_pubkey, machine_token_hash, last_seen, status</li>
+  <li><code>tools</code> — tool-profile definitions</li>
+  <li><code>managed_items</code> — tool_id, item_key, target_path_template, kind (<code>file</code>|<code>tree</code>), scope (<code>base</code>|<code>os:*</code>|<code>machine:*</code>), content/template, checksum</li>
+  <li><code>secrets</code> — name, ciphertext, recipients[], updated_at</li>
+  <li><code>audit_log</code> — actor, action, target, timestamp</li>
+</ul>
+
+<h2>6. API (agent ↔ hub)</h2>
+<ul>
+  <li><code>POST /enroll</code> — device pairing; issues machine token, registers age pubkey</li>
+  <li><code>GET /desired-state?machine=&lt;name&gt;</code> — merged templates for this machine + secret <strong>ciphertexts</strong> for local decrypt (never plaintext)</li>
+  <li><code>POST /capture</code> — propose promoting a local change into a layer</li>
+  <li><code>GET /events</code> — WebSocket: status heartbeat + push-sync triggers</li>
+</ul>
+<h3>Sync flow (agent loop)</h3>
+<pre><code>authenticate
+  → fetch desired-state
+  → deep-merge layers (base → os → machine)
+  → render templates ({{home}}/{{os}}/{{sep}})
+  → decrypt + inject secrets
+  → diff against on-disk checksums
+      clean  → write atomically (backup prior)
+      drift  → flag in panel, await user choice</code></pre>
+<p>Runs on an interval (default 5 min) and on any WebSocket push.</p>
+
+<h2>7. Agent runtime (reliability)</h2>
+<p>Background sync must work even when the kerminal window is closed.</p>
+<ul>
+  <li>Agent runs in kerminal’s <strong>main process</strong> with a <strong>system-tray icon</strong> and <strong>launch-on-login</strong> (Windows Run key / Linux <code>~/.config/autostart</code>). Closing the window hides to tray; “Quit” from the tray fully exits.</li>
+  <li>One sync on launch, then interval + WebSocket push.</li>
+  <li>Hub unreachable → keep last-known-good, retry with backoff, panel shows “offline — last synced Xm ago.” Nothing breaks; updates just pause.</li>
+  <li>All disk writes atomic (temp + rename) with one-deep backup — a crash mid-write never corrupts <code>settings.json</code>.</li>
+</ul>
+
+<h2>8. Testing</h2>
+<p>In-process fixtures; no live Railway in the test loop.</p>
+<ul>
+  <li><strong>Unit:</strong> layer deep-merge; template rendering across both OSes; secret-ref substitution; <code>age</code> encrypt→decrypt round-trip; drift/checksum detection.</li>
+  <li><strong>Integration:</strong> agent <code>apply</code> against a temp <code>HOME</code> (files land correctly, backups created, drift flagged not clobbered); hub API against pglite.</li>
+  <li><strong>Regression:</strong> every fixed bug gets a test.</li>
+  <li><strong>E2E:</strong> cross-machine is manual for phase 1; Playwright deferred until the panel UI grows.</li>
+</ul>
+
+<h2>9. Tech stack &amp; deployment</h2>
+<ul>
+  <li><strong>Hub:</strong> Node + Fastify or Hono, Postgres via Railway plugin, <code>Dockerfile</code> + <code>railway.json</code>. Deployed to Railway from day one; verification against the deployed URL, not localhost.</li>
+  <li><strong>Agent / panel:</strong> extends existing kerminal (Electron + <code>window.kerminal</code> contextBridge). New IPC surface for sync/status; new settings-store keys for machine identity + hub URL.</li>
+  <li><strong>Crypto:</strong> <code>age</code> via a maintained JS/WASM binding, or shell out to the <code>age</code> binary if cleaner on Windows (decided during planning).</li>
+  <li><strong>Shared types:</strong> a small shared module between hub and agent keeps the API contract honest.</li>
+</ul>
+
+<h2>10. Out of scope (phase 1)</h2>
+<ul>
+  <li>Scheduled tasks (phase 2)</li>
+  <li>Project registry / visibility (phase 3)</li>
+  <li>Syncing project-local settings</li>
+  <li>Real E2E automation across physical machines</li>
+</ul>
+
+</body>
+</html>

@@ -7,3 +7,6 @@ dist/
 
 # Local Claude Code session settings (machine-specific)
 .claude/settings.local.json
+
+# Subagent-driven-development scratch (briefs, reports, ledger, diffs)
+.superpowers/
