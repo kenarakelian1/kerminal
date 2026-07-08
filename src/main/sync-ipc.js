@@ -4,6 +4,7 @@
 import { ipcMain } from 'electron'
 import { SyncService } from './sync/service.js'
 import { getRecipient } from './sync/identity.js'
+import { setLaunchOnLogin } from './tray.js'
 
 export function registerSyncIpc() {
   const service = new SyncService()
@@ -14,7 +15,11 @@ export function registerSyncIpc() {
 
   ipcMain.handle('sync:get-status', guard(() => service.getStatus()))
   ipcMain.handle('sync:get-config', guard(() => service.getConfig()))
-  ipcMain.handle('sync:set-config', guard((cfg) => service.setConfig(cfg)))
+  ipcMain.handle('sync:set-config', guard(async (cfg) => {
+    const res = await service.setConfig(cfg)
+    setLaunchOnLogin(service.isConfigured()) // enable auto-start once configured
+    return res
+  }))
   ipcMain.handle('sync:now', guard(() => service.syncNow()))
   ipcMain.handle('sync:machines', guard(() => service.listMachines()))
   ipcMain.handle('sync:enroll-self', guard(() => service.enrollSelf()))
