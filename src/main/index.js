@@ -218,7 +218,9 @@ app.whenReady().then(() => {
   syncService = registerSyncIpc()
   syncService.init().catch((err) => console.error('[kerminal] sync init failed:', err))
   createTray({ onOpen: showWindow, onSyncNow: () => syncService.syncNow().catch(() => {}) })
-  setLaunchOnLogin(true)
+  // Auto-start at login only when sync is configured (there's a background agent
+  // to run). This also clears the login item if sync was later unconfigured.
+  setLaunchOnLogin(syncService.isConfigured())
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
