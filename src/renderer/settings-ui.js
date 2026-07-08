@@ -114,17 +114,24 @@ function hydrateControls() {
   setVal('font-family', s.fontFamily)
   setVal('font-size', s.fontSize)
   setVal('line-height', s.lineHeight)
+  setVal('scrollback', s.scrollback)
   document.getElementById('cursor-style').value = s.cursorStyle
   document.getElementById('cursor-blink').checked = !!s.cursorBlink
 }
 
 function bindControls(term, syncSize) {
+  // Refit AFTER the next frame: changing fontSize/lineHeight makes xterm
+  // recompute its cell dimensions asynchronously, so fitting synchronously would
+  // measure stale (shorter) cells and overflow the viewport (bottom rows clipped
+  // outside the window). Deferring to the next frame lets xterm settle first.
+  const refit = () => requestAnimationFrame(() => syncSize())
+
   const persist = async () => {
     const res = await api.settings.save(state.settings)
     state.settings = res.settings
     state.theme = res.theme
     applyTheme(term, state.settings, state.theme)
-    syncSize()
+    refit()
   }
 
   // Theme preset: switching resets custom overrides for a clean base.
@@ -137,7 +144,7 @@ function bindControls(term, syncSize) {
     applyTheme(term, state.settings, state.theme)
     buildColorGrid()
     hydrateControls()
-    syncSize()
+    refit()
     toast(`Theme: ${state.presets[state.settings.themeId].name}`)
   })
 
@@ -158,6 +165,7 @@ function bindControls(term, syncSize) {
   bindText('font-family', (v) => { state.settings.fontFamily = v }, persist)
   bindNumber('font-size', (v) => { state.settings.fontSize = v }, persist)
   bindNumber('line-height', (v) => { state.settings.lineHeight = v }, persist)
+  bindNumber('scrollback', (v) => { state.settings.scrollback = Math.round(v) }, persist)
 
   document.getElementById('cursor-style').addEventListener('change', (e) => {
     state.settings.cursorStyle = e.target.value; persist()
@@ -182,7 +190,7 @@ function bindControls(term, syncSize) {
     buildPresetOptions()
     buildColorGrid()
     hydrateControls()
-    syncSize()
+    refit()
     toast('Settings reset to defaults')
   })
 }

@@ -47,12 +47,17 @@ src/
     index.js   contextBridge `window.kerminal` — the ONLY surface the renderer
                may touch (pty, links, clipboard, settings, window, sync).
   renderer/
-    index.html      Custom titlebar + settings & sync drawer markup. CSP lives here.
+    index.html      Custom titlebar + settings & sync drawers + welcome-guide
+                    modal markup. CSP lives here.
     styles.css      Tinted/opacity surface via `--opacity` + color-mix.
     terminal.js     xterm + addons (fit, web-links, search, unicode11, image,
                     webgl), PTY wiring, image-aware paste, drag-drop paths.
     settings-ui.js  applyTheme(), settings panel controls, persistence.
     sync-ui.js      Settings-sync control panel (status, config, machines, drift).
+    onboarding.js   First-run getting-started guide (welcome modal + carousel);
+                    auto-opens once, reopenable from titlebar `?` / Settings.
+    carousel.js     Pure carousel index reducer (unit-tested, DOM-free).
+    focus-guard.js  Swallows the first click after the window regains focus.
     main.js         Bootstrap.
 shared/          Pure logic reused by the sync engine (transport-agnostic):
                  contract (scopes/REPO layout), merge, template, secret-ref, age.
@@ -71,6 +76,15 @@ layout constants live in `shared/contract.js` (`REPO`).
   at construction and the PTY never starts (blank window).
 - **CSP + WebAssembly**: the image addon decodes via WASM, so the meta CSP in
   `index.html` must include `script-src 'self' 'wasm-unsafe-eval'`.
+- **xterm double paste**: `attachCustomKeyEventHandler` returning `false` stops
+  xterm's key handling but does NOT `preventDefault()`, so the browser's native
+  `paste` event still fires and xterm pastes a second time. The Ctrl+V handler
+  must call `e.preventDefault()`, and our paste should use `term.paste(text)`
+  (not raw `pty.write`) to keep bracketed-paste mode for safe multi-line pastes.
+- **Refit after font/line-height changes**: xterm recomputes cell dimensions on
+  the next frame, so `FitAddon.fit()` must be deferred with
+  `requestAnimationFrame` after changing `fontSize`/`lineHeight` — fitting
+  synchronously measures stale cells and overflows the viewport.
 - **Transparency**: the xterm canvas stays transparent (`allowTransparency`,
   theme background `rgba(0,0,0,0)`); the visible tint/opacity comes from the CSS
   `--opacity` layer on `#terminal-host`/`#titlebar`. Don't set an opaque xterm

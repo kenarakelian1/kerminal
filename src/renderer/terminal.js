@@ -96,8 +96,11 @@ function wireClipboard(term) {
       return true                 // no selection: let Ctrl+C be SIGINT
     }
 
-    // Ctrl+V / Ctrl+Shift+V => paste (image-aware)
+    // Ctrl+V / Ctrl+Shift+V => paste (image-aware). preventDefault() stops
+    // xterm's OWN native paste (the hidden textarea's 'paste' event) from also
+    // firing — without it the text is written twice (once by us, once by xterm).
     if (ctrl && key === 'v') {
+      e.preventDefault()
       pasteSmart(term)
       return false
     }
@@ -116,7 +119,10 @@ async function pasteSmart(term) {
     }
   } catch { /* fall through to text */ }
   const text = await api.clipboard.readText()
-  if (text) api.pty.write(text)
+  // Use term.paste (not raw pty.write): it re-applies bracketed-paste mode, which
+  // xterm's native paste used to provide and which PSReadLine relies on for safe
+  // multi-line pastes. It still reaches the shell via the normal onData -> pty path.
+  if (text) term.paste(text)
 }
 
 // Drag-and-drop image/files onto the terminal inserts their paths.

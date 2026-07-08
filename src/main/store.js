@@ -75,7 +75,8 @@ const DEFAULTS = {
   opacity: null,        // null => use theme opacity
   backgroundBlur: true, // acrylic/blur behind transparent window
   scrollback: 5000,
-  shell: null           // null => default (PowerShell on Windows)
+  shell: null,          // null => default (PowerShell on Windows)
+  onboardingSeen: false // first-run getting-started guide; flips true once dismissed
 }
 
 let cachePath = null

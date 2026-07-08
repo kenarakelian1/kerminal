@@ -192,6 +192,15 @@ ipcMain.handle('settings:reset', () => {
   return { settings, theme: resolveTheme(settings) }
 })
 
+// Mark the first-run guide as seen. Read-modify-write so it only touches the one
+// flag and never clobbers concurrent settings edits from the settings drawer.
+ipcMain.handle('guide:mark-seen', () => {
+  const settings = loadSettings()
+  settings.onboardingSeen = true
+  saveSettings(settings)
+  return true
+})
+
 // ---------------------------------------------------------------------------
 // IPC: window controls
 // ---------------------------------------------------------------------------

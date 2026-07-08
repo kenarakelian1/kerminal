@@ -36,6 +36,10 @@ contextBridge.exposeInMainWorld('kerminal', {
     reset: () => ipcRenderer.invoke('settings:reset')
   },
 
+  guide: {
+    markSeen: () => ipcRenderer.invoke('guide:mark-seen')
+  },
+
   window: {
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),

@@ -15,6 +15,7 @@
       <span class="title-text">Kerminal</span>
     </div>
     <div class="title-actions">
+      <button id="btn-guide" class="title-btn" title="Getting started">?</button>
       <button id="btn-sync" class="title-btn" title="Settings Sync">⟲</button>
       <button id="btn-settings" class="title-btn" title="Settings (Ctrl+,)">⚙</button>
       <button id="btn-min" class="title-btn" title="Minimize">─</button>
@@ -87,6 +88,15 @@
       </section>
 
       <section>
+        <h3>Scrollback</h3>
+        <label class="row">
+          <span>Lines</span>
+          <input type="number" id="scrollback" min="100" max="200000" step="100" />
+        </label>
+        <p class="hint">How many lines of history to keep. Default 5000.</p>
+      </section>
+
+      <section>
         <h3>Colors</h3>
         <p class="hint">Override individual palette colors. Leave to use the preset.</p>
         <div id="color-grid" class="color-grid"></div>
@@ -94,6 +104,7 @@
 
       <div class="settings-footer">
         <button id="btn-reset" class="ghost">Reset to defaults</button>
+        <button id="btn-guide-open" class="ghost">Getting started ↗</button>
       </div>
     </div>
   </aside>
@@ -138,6 +149,27 @@
       </section>
     </div>
   </aside>
+
+  <!-- Getting-started guide (welcome modal) -->
+  <div id="guide-overlay" class="guide-overlay hidden">
+    <div class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title" tabindex="-1">
+      <button id="guide-close" class="title-btn guide-close" title="Close">✕</button>
+      <div class="guide-slide">
+        <div id="guide-icon" class="guide-icon">▦</div>
+        <h2 id="guide-title" class="guide-title"></h2>
+        <div id="guide-body" class="guide-body"></div>
+        <button id="guide-action" class="guide-action hidden"></button>
+      </div>
+      <div class="guide-footer">
+        <button id="guide-skip" class="ghost">Skip</button>
+        <div id="guide-dots" class="guide-dots"></div>
+        <div class="guide-nav">
+          <button id="guide-back" class="ghost">‹ Back</button>
+          <button id="guide-next" class="ghost primary">Next ›</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
 
