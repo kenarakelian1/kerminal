@@ -3,6 +3,7 @@ import { initSettingsUI } from './settings-ui.js'
 import { initSyncUI } from './sync-ui.js'
 import { installFocusGuard } from './focus-guard.js'
 import { initGuide } from './onboarding.js'
+import { initUpdatesUI } from './updates-ui.js'
 
 const api = window.kerminal
 
@@ -17,6 +18,8 @@ initSettingsUI(termCtx).catch((err) => {
 })
 
 try { initSyncUI() } catch (err) { console.error('Failed to initialize sync UI:', err) }
+
+initUpdatesUI().catch((err) => console.error('Failed to initialize updates UI:', err))
 
 // Getting-started guide: auto-open on first run; always wire the reopen buttons.
 api.settings.get()

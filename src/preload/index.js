@@ -40,6 +40,17 @@ contextBridge.exposeInMainWorld('kerminal', {
     markSeen: () => ipcRenderer.invoke('guide:mark-seen')
   },
 
+  updates: {
+    getVersion: () => ipcRenderer.invoke('app:version'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.send('update:install'),
+    onStatus: (cb) => {
+      const handler = (_e, status) => cb(status)
+      ipcRenderer.on('update:status', handler)
+      return () => ipcRenderer.removeListener('update:status', handler)
+    }
+  },
+
   window: {
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),

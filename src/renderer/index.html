@@ -24,6 +24,15 @@
     </div>
   </header>
 
+  <!-- Update-ready banner (shown when a new version has downloaded) -->
+  <div id="update-banner" class="update-banner hidden">
+    <span class="update-banner-text">⬆ <span id="update-banner-msg"></span></span>
+    <div class="update-banner-actions">
+      <button id="update-restart" class="ghost primary">Restart</button>
+      <button id="update-dismiss" class="title-btn" title="Dismiss">✕</button>
+    </div>
+  </div>
+
   <!-- Terminal viewport -->
   <main id="terminal-host"></main>
 
@@ -100,6 +109,18 @@
         <h3>Colors</h3>
         <p class="hint">Override individual palette colors. Leave to use the preset.</p>
         <div id="color-grid" class="color-grid"></div>
+      </section>
+
+      <section>
+        <h3>About</h3>
+        <label class="row">
+          <span>Version</span>
+          <code id="app-version" class="app-version">—</code>
+        </label>
+        <div class="row">
+          <button id="btn-check-update" class="ghost">Check for updates</button>
+        </div>
+        <p id="update-status-text" class="hint"></p>
       </section>
 
       <div class="settings-footer">

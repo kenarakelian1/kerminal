@@ -30,6 +30,9 @@ src/
                image save, window controls, settings/theme IPC.
     store.js   Settings persistence (%APPDATA%/kerminal/kerminal-settings.json)
                and the built-in theme presets + resolveTheme().
+    updater.js      electron-updater (GitHub provider) wiring; packaged-only
+                    auto-check/download, manual check, quitAndInstall.
+    update-status.js Pure autoUpdater-event -> UI-status reducer (unit-tested).
   preload/
     index.js   contextBridge `window.kerminal` — the ONLY surface the renderer
                may touch (pty, links, clipboard, settings, window).
@@ -58,6 +61,8 @@ src/
                     auto-opens once, reopenable from titlebar `?` / Settings.
     carousel.js     Pure carousel index reducer (unit-tested, DOM-free).
     focus-guard.js  Swallows the first click after the window regains focus.
+    updates-ui.js   Update-ready banner + Settings "About" (version, check,
+                    live status). Renders the status the main process pushes.
     main.js         Bootstrap.
 shared/          Pure logic reused by the sync engine (transport-agnostic):
                  contract (scopes/REPO layout), merge, template, secret-ref, age.
@@ -124,6 +129,19 @@ non-zero exit makes electron-builder discard the extraction. Fixes (any one):
 
 No app icon is set yet (Electron default is used). Drop a `build/icon.ico` to
 brand the installer and exe.
+
+## Auto-update
+
+`electron-updater` (GitHub provider) checks releases on launch in **packaged
+builds only**, auto-downloads, and raises an in-app "restart to install" banner
+(`updater.js` + `updates-ui.js`). The `publish:` block in `electron-builder.yml`
+embeds `app-update.yml` so the client knows where to look; CI (`build.yml`)
+already attaches `latest.yml` + `.blockmap` to each `v*` release, which the
+updater consumes. To ship an update: bump `package.json` `version`, tag `vX.Y.Z`,
+push the tag. **Caveat:** a build only self-updates if it was itself packaged
+*with* the `publish` block — the first release carrying it can't retro-fix older
+installs, so auto-update goes live from that release forward. Updates work on the
+unsigned build, but Windows SmartScreen may warn on install until code signing.
 
 ## Verifying changes
 

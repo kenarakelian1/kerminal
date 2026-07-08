@@ -2,6 +2,14 @@ appId: com.kerminal.app
 productName: Kerminal
 copyright: Copyright © 2026 Kerminal
 
+# Auto-update source. Public repo, so no token is needed to download updates.
+# This block also makes electron-builder embed app-update.yml in the package so
+# electron-updater knows where to look.
+publish:
+  provider: github
+  owner: kenarakelian1
+  repo: kerminal
+
 directories:
   output: dist
   buildResources: build

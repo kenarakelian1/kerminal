@@ -8,6 +8,7 @@ import {
 } from './store.js'
 import { registerSyncIpc } from './sync-ipc.js'
 import { createTray, setLaunchOnLogin } from './tray.js'
+import { initAutoUpdate, checkForUpdates, installUpdate } from './updater.js'
 
 let mainWindow = null
 let ptyProcess = null
@@ -202,6 +203,13 @@ ipcMain.handle('guide:mark-seen', () => {
 })
 
 // ---------------------------------------------------------------------------
+// IPC: auto-update
+// ---------------------------------------------------------------------------
+ipcMain.handle('app:version', () => app.getVersion())
+ipcMain.handle('update:check', () => checkForUpdates())
+ipcMain.on('update:install', () => installUpdate())
+
+// ---------------------------------------------------------------------------
 // IPC: window controls
 // ---------------------------------------------------------------------------
 ipcMain.on('window:minimize', () => mainWindow?.minimize())
@@ -230,6 +238,10 @@ app.whenReady().then(() => {
   // Auto-start at login only when sync is configured (there's a background agent
   // to run). This also clears the login item if sync was later unconfigured.
   setLaunchOnLogin(syncService.isConfigured())
+
+  // Auto-update: background check on launch (packaged builds only), plus manual
+  // check via the About panel. Status is pushed to the window as it changes.
+  initAutoUpdate(() => mainWindow)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
