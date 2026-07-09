@@ -56,7 +56,8 @@ src/
     terminal.js     xterm + addons (fit, web-links, search, unicode11, image,
                     webgl), PTY wiring, image-aware paste, drag-drop paths.
     settings-ui.js  applyTheme(), settings panel controls, persistence.
-    sync-ui.js      Settings-sync control panel (status, config, machines, drift).
+    sync-ui.js      Settings-sync control panel (status, config, machines, and
+                    the Managed-files list: per-item state + inline drift resolve).
     onboarding.js   First-run getting-started guide (welcome modal + carousel);
                     auto-opens once, reopenable from titlebar `?` / Settings.
     carousel.js     Pure carousel index reducer (unit-tested, DOM-free).

@@ -74,13 +74,16 @@ export class SyncService {
   }
 
   getStatus() {
-    if (!this.isConfigured()) return { configured: false, online: false, drift: [], lastSync: null }
-    return { configured: true, ...(this.agent?.status() ?? { online: false, drift: [], lastSync: null }) }
+    if (!this.isConfigured()) return { configured: false, online: false, drift: [], managed: [], lastSync: null }
+    return { configured: true, ...(this.agent?.status() ?? { online: false, drift: [], managed: [], lastSync: null }) }
   }
 
   async syncNow() {
     if (!this.agent) await this.init()
-    return this.agent ? this.agent.syncOnce() : this.getStatus()
+    if (!this.agent) return this.getStatus()
+    // Wrap with `configured` so the renderer treats a fresh-sync result the same
+    // as getStatus() (agent.syncOnce() alone omits it).
+    return { configured: true, ...(await this.agent.syncOnce()) }
   }
 
   listMachines() {

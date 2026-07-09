@@ -27,24 +27,55 @@ async function refresh() {
   await refreshMachines()
 }
 
+const GLYPH = { synced: '✓', drift: '⚠', 'not-defined': '–', error: '✕' }
+
 function renderStatus(s) {
   const el = document.getElementById('sync-status')
-  const drift = document.getElementById('sync-drift')
-  drift.innerHTML = ''
-  if (!s || s.error) { el.textContent = 'Error: ' + (s?.error || 'unknown'); return }
-  if (!s.configured) { el.textContent = 'Not configured — add a repo below.'; return }
+  if (!s || s.error) { el.textContent = 'Error: ' + (s?.error || 'unknown'); renderManaged(null); return }
+  if (!s.configured) { el.textContent = 'Not configured — add a repo below.'; renderManaged(null); return }
   const when = s.lastSync ? new Date(s.lastSync).toLocaleTimeString() : 'never'
   el.textContent = `${s.online ? '● Online' : '○ Offline'} · last sync ${when}`
+  renderManaged(s)
+}
 
-  for (const d of s.drift || []) {
+function renderManaged(s) {
+  const el = document.getElementById('sync-managed')
+  el.replaceChildren()
+  const items = s && Array.isArray(s.managed) ? s.managed : []
+  if (!items.length) {
+    el.textContent = s && s.configured
+      ? 'Nothing managed yet — add items to your config repo manifest, then Sync now.'
+      : '—'
+    return
+  }
+  for (const m of items) {
     const row = document.createElement('div')
-    row.className = 'drift-row'
-    const label = document.createElement('span')
-    label.textContent = `⚠ ${d.key}`
-    const ow = ghost('Overwrite', async () => renderStatus(await api.sync.resolveDrift(d.key, 'overwrite')))
-    const cap = ghost('Capture', async () => renderStatus(await api.sync.resolveDrift(d.key, 'capture')))
-    row.append(label, ow, cap)
-    drift.appendChild(row)
+    row.className = 'managed-row state-' + m.state
+
+    const glyph = document.createElement('span')
+    glyph.className = 'managed-glyph'
+    glyph.textContent = GLYPH[m.state] || '•'
+
+    const info = document.createElement('div')
+    info.className = 'managed-info'
+    const key = document.createElement('span')
+    key.className = 'managed-key'
+    key.textContent = m.key
+    const sub = document.createElement('span')
+    sub.className = 'managed-target'
+    sub.textContent = m.state === 'not-defined' ? 'not for this machine'
+      : m.state === 'error' ? (m.message || 'error')
+        : m.target
+    info.append(key, sub)
+
+    row.append(glyph, info)
+    if (m.state === 'drift') {
+      row.append(
+        ghost('Overwrite', async () => renderStatus(await api.sync.resolveDrift(m.key, 'overwrite'))),
+        ghost('Capture', async () => renderStatus(await api.sync.resolveDrift(m.key, 'capture')))
+      )
+    }
+    el.appendChild(row)
   }
 }
 

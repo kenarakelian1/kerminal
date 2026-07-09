@@ -7,6 +7,7 @@ import { enumerateManifest, REPO } from '../../../shared/contract.js'
 import { readText } from './repo.js'
 import { loadSecrets } from './vault.js'
 import { renderItem, applyItem } from './applier.js'
+import { resolveTarget, templateVars } from './paths.js'
 
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000
 
@@ -22,7 +23,7 @@ export class SyncAgent {
     this.intervalMs = deps.intervalMs ?? DEFAULT_INTERVAL_MS
     this.now = deps.now ?? (() => Date.now())
     this._checksums = new Map() // item.key -> last written checksum
-    this._status = { lastSync: null, online: false, drift: [] }
+    this._status = { lastSync: null, online: false, drift: [], managed: [] }
     this._timer = null
   }
 
@@ -44,19 +45,35 @@ export class SyncAgent {
     const secrets = await loadSecrets(this.dir, this.identity)
 
     const drift = []
+    const managed = []
     for (const item of items) {
-      const content = renderItem(this.dir, item, {
-        os: this.os, machine: this.machine, home: this.home, secrets
-      })
-      if (content == null) continue // not defined for this machine
-      const res = applyItem(item, content, {
-        os: this.os, home: this.home, lastChecksum: this._checksums.get(item.key) ?? null
-      })
-      if (res.status === 'drift') drift.push({ key: item.key, target: res.target })
-      else this._checksums.set(item.key, res.checksum)
+      // Resolve the target up front so not-defined/error rows can still show it.
+      const target = resolveTarget(item.targetTemplate, templateVars(this.os, this.home))
+      try {
+        const content = renderItem(this.dir, item, {
+          os: this.os, machine: this.machine, home: this.home, secrets
+        })
+        if (content == null) {
+          managed.push({ key: item.key, target, state: 'not-defined' }) // no layer here
+          continue
+        }
+        const res = applyItem(item, content, {
+          os: this.os, home: this.home, lastChecksum: this._checksums.get(item.key) ?? null
+        })
+        if (res.status === 'drift') {
+          drift.push({ key: item.key, target: res.target })
+          managed.push({ key: item.key, target: res.target, state: 'drift' })
+        } else {
+          this._checksums.set(item.key, res.checksum)
+          managed.push({ key: item.key, target: res.target, state: 'synced' })
+        }
+      } catch (err) {
+        // One bad item (e.g. missing secret) must not abort the whole sync.
+        managed.push({ key: item.key, target, state: 'error', message: String(err?.message || err) })
+      }
     }
 
-    this._status = { lastSync: this.now(), online: true, drift }
+    this._status = { lastSync: this.now(), online: true, drift, managed }
     return this._status
   }
 
