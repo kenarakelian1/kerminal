@@ -1,4 +1,4 @@
-export const SCOPES = { BASE: 'base', OS_WINDOWS: 'os:windows', OS_LINUX: 'os:linux' }
+export const SCOPES = { BASE: 'base', OS_WINDOWS: 'os:windows', OS_MACOS: 'os:macos', OS_LINUX: 'os:linux' }
 export const ITEM_FORMAT = { JSON: 'json', TEXT: 'text', TREE: 'tree' }
 
 // Layout of the config Git repo (the "hub"): git transport replaces the old
@@ -12,7 +12,7 @@ export const REPO = {
 }
 
 export function osScope(os) {
-  if (os !== 'windows' && os !== 'linux') throw new Error(`unsupported os: ${os}`)
+  if (os !== 'windows' && os !== 'macos' && os !== 'linux') throw new Error(`unsupported os: ${os}`)
   return `os:${os}`
 }
 

@@ -9,18 +9,15 @@ import {
 import { registerSyncIpc } from './sync-ipc.js'
 import { createTray, setLaunchOnLogin } from './tray.js'
 import { initAutoUpdate, checkForUpdates, installUpdate } from './updater.js'
+import { resolveDefaultShell } from './shell.js'
 
 let mainWindow = null
 let ptyProcess = null
 let syncService = null
+let trayActive = false
 
 function defaultShell() {
-  const s = loadSettings()
-  if (s.shell) return s.shell
-  // Prefer PowerShell on Windows; fall back to comspec.
-  return process.env.COMSPEC && /cmd\.exe$/i.test(process.env.COMSPEC)
-    ? 'powershell.exe'
-    : 'powershell.exe'
+  return resolveDefaultShell(process.platform, process.env, loadSettings())
 }
 
 function spawnPty() {
@@ -110,7 +107,7 @@ function createWindow() {
   // When sync is configured, closing the window hides to tray so the background
   // agent keeps running. "Quit" from the tray sets app.isQuitting and exits.
   mainWindow.on('close', (e) => {
-    if (!app.isQuitting && syncService?.isConfigured()) {
+    if (!app.isQuitting && trayActive && syncService?.isConfigured()) {
       e.preventDefault()
       mainWindow.hide()
     }
@@ -234,10 +231,17 @@ app.whenReady().then(() => {
   // Settings sync: register IPC, start the background agent, add a tray icon.
   syncService = registerSyncIpc()
   syncService.init().catch((err) => console.error('[kerminal] sync init failed:', err))
-  createTray({ onOpen: showWindow, onSyncNow: () => syncService.syncNow().catch(() => {}) })
-  // Auto-start at login only when sync is configured (there's a background agent
-  // to run). This also clears the login item if sync was later unconfigured.
-  setLaunchOnLogin(syncService.isConfigured())
+  // Tray/login setup is best-effort: some Linux setups can't create a Tray, and
+  // that must never block auto-update from initializing below.
+  try {
+    const tray = createTray({ onOpen: showWindow, onSyncNow: () => syncService.syncNow().catch(() => {}) })
+    trayActive = !!tray
+    // Auto-start at login only when sync is configured (there's a background agent
+    // to run). This also clears the login item if sync was later unconfigured.
+    setLaunchOnLogin(syncService.isConfigured())
+  } catch (err) {
+    console.error('[kerminal] tray/login setup failed (continuing without tray):', err)
+  }
 
   // Auto-update: background check on launch (packaged builds only), plus manual
   // check via the About panel. Status is pushed to the window as it changes.
@@ -245,6 +249,7 @@ app.whenReady().then(() => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else showWindow()
   })
 })
 

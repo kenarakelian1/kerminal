@@ -14,7 +14,22 @@ SIZE = 512
 BG = (13, 17, 23, 255)       # #0d1117  app background
 FG = (88, 166, 255, 255)     # #58a6ff  accent
 BORDER = (48, 54, 61, 255)   # #30363d  subtle edge
-FONT = "C:/Windows/Fonts/consolab.ttf"
+FONT_CANDIDATES = [
+    "C:/Windows/Fonts/consolab.ttf",                                   # Windows (Consolas Bold)
+    "/System/Library/Fonts/SFNSMono.ttf",                              # macOS
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",        # Debian/Ubuntu
+    "/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf",                 # Fedora/Arch
+]
+
+def load_font(size):
+    import os
+    for path in FONT_CANDIDATES:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    raise SystemExit(
+        "No bold monospace font found. Install DejaVu Sans Mono, or edit "
+        "FONT_CANDIDATES in scripts/make-icon.py."
+    )
 
 img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 d = ImageDraw.Draw(img)
@@ -25,7 +40,7 @@ d.rounded_rectangle([3, 3, SIZE - 4, SIZE - 4], radius=r, fill=BG, outline=BORDE
 
 # "K" + a cursor underscore, drawn as one centered unit so it reads as a logo
 # rather than two spaced monospace cells.
-font = ImageFont.truetype(FONT, 340)
+font = load_font(340)
 kb = d.textbbox((0, 0), "K", font=font)
 kw, kh = kb[2] - kb[0], kb[3] - kb[1]
 

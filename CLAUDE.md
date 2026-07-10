@@ -4,10 +4,12 @@ Guidance for working in this repo.
 
 ## What this is
 
-Kerminal — a Windows-first terminal built for AI coding. Electron + xterm.js
-frontend, `node-pty` driving a real PowerShell session. v1 scope is a great
-themeable terminal (clickable links, transparency, image/text clipboard);
-AI features (chat panel, inline suggestions, command blocks) are deferred.
+Kerminal — a cross-platform terminal built for AI coding (Windows, macOS,
+Linux). Electron + xterm.js frontend, `node-pty` driving a real shell
+(PowerShell on Windows, `$SHELL`/zsh on macOS, `$SHELL`/bash on Linux; see
+`src/main/shell.js`). v1 scope is a great themeable terminal (clickable links,
+transparency, image/text clipboard); AI features (chat panel, inline
+suggestions, command blocks) are deferred.
 
 ## Commands
 
@@ -17,7 +19,7 @@ npm run dev      # electron-vite dev with HMR
 npm run build    # production build into out/
 npm start        # run the production build (electron-vite preview)
 npm run rebuild  # re-run electron-rebuild for node-pty after an Electron bump
-npm run package  # electron-builder Windows installer
+npm run package  # build Windows installer locally (macOS/Linux via CI)
 ```
 
 ## Architecture
@@ -26,8 +28,8 @@ npm run package  # electron-builder Windows installer
 src/
   main/
     index.js   Electron main: frameless transparent BrowserWindow, node-pty
-               (PowerShell) + IPC, shell.openExternal for links, clipboard
-               image save, window controls, settings/theme IPC.
+               (PowerShell/zsh/bash) + IPC, shell.openExternal for links,
+               clipboard image save, window controls, settings/theme IPC.
     store.js   Settings persistence (%APPDATA%/kerminal/kerminal-settings.json)
                and the built-in theme presets + resolveTheme().
     updater.js      electron-updater (GitHub provider) wiring; packaged-only
@@ -109,11 +111,14 @@ layout constants live in `shared/contract.js` (`REPO`).
 - **node-pty** is a native module; after changing the Electron version run
   `npm run rebuild`.
 
-## Packaging (Windows installer)
+## Packaging
 
-`npm run package` builds and runs electron-builder to produce
-`dist/Kerminal-<version>-Setup.exe` (NSIS). Config is in `electron-builder.yml`.
-The app is unsigned; build with `CSC_IDENTITY_AUTO_DISCOVERY=false`.
+`npm run package` builds the Windows NSIS installer locally
+(`dist/Kerminal-<version>-Setup.exe`). macOS (`.dmg`/`.zip`) and Linux
+(`.AppImage`/`.deb`) are built by CI on their native runners — see
+`.github/workflows/build.yml`. Config is in `electron-builder.yml`. All builds
+are unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`); macOS users get a Gatekeeper
+warning documented in the README.
 
 **Known issue — winCodeSign symlink failure.** electron-builder downloads the
 `winCodeSign` toolchain and extracts macOS `.dylib` symlinks, which Windows
@@ -144,6 +149,9 @@ push the tag. **Caveat:** a build only self-updates if it was itself packaged
 *with* the `publish` block — the first release carrying it can't retro-fix older
 installs, so auto-update goes live from that release forward. Updates work on the
 unsigned build, but Windows SmartScreen may warn on install until code signing.
+Per-platform update manifests (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`)
+are attached to each release by CI; the macOS `.zip` and the Linux `.AppImage`
+self-update, but the Linux `.deb` does not (apt-managed).
 
 ## Verifying changes
 
