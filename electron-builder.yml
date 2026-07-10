@@ -48,7 +48,9 @@ mac:
   icon: build/icon.png
   target:
     - target: dmg
+      arch: [arm64]
     - target: zip
+      arch: [arm64]
   # Unsigned build; skip the automatic identity discovery so CI does not try
   # to sign. Gatekeeper workaround is documented in the README.
 

@@ -39,6 +39,7 @@ jobs:
             flag: "--linux"
             files: |
               dist/*.AppImage
+              dist/*.AppImage.blockmap
               dist/*.deb
               dist/latest-linux.yml
     steps:

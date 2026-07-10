@@ -22,7 +22,12 @@ function trayIcon() {
 
 export function createTray({ onOpen, onSyncNow }) {
   if (tray) return tray
-  tray = new Tray(trayIcon())
+  try {
+    tray = new Tray(trayIcon())
+  } catch (err) {
+    console.error('[kerminal] tray unavailable:', err)
+    return null
+  }
   tray.setToolTip('Kerminal')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Kerminal', click: onOpen },

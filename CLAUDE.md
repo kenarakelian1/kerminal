@@ -19,7 +19,7 @@ npm run dev      # electron-vite dev with HMR
 npm run build    # production build into out/
 npm start        # run the production build (electron-vite preview)
 npm run rebuild  # re-run electron-rebuild for node-pty after an Electron bump
-npm run package  # electron-builder Windows installer
+npm run package  # build Windows installer locally (macOS/Linux via CI)
 ```
 
 ## Architecture
