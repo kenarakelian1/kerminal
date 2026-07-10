@@ -42,3 +42,30 @@ nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   artifactName: ${productName}-${version}-Setup.${ext}
+
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  target:
+    - target: dmg
+    - target: zip
+  # Unsigned build; skip the automatic identity discovery so CI does not try
+  # to sign. Gatekeeper workaround is documented in the README.
+
+dmg:
+  artifactName: ${productName}-${version}.${ext}
+
+linux:
+  category: Development
+  icon: build/icon.png
+  maintainer: Ken Arakelian <kenarakelian1@gmail.com>
+  synopsis: A terminal built for AI coding
+  description: A themeable terminal with clickable links, transparency, and image/text clipboard.
+  target:
+    - target: AppImage
+    - target: deb
+  desktop:
+    entry:
+      Name: Kerminal
+      Comment: A terminal built for AI coding
+      Categories: Development;Utility;TerminalEmulator;
