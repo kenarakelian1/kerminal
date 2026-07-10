@@ -9,18 +9,14 @@ import {
 import { registerSyncIpc } from './sync-ipc.js'
 import { createTray, setLaunchOnLogin } from './tray.js'
 import { initAutoUpdate, checkForUpdates, installUpdate } from './updater.js'
+import { resolveDefaultShell } from './shell.js'
 
 let mainWindow = null
 let ptyProcess = null
 let syncService = null
 
 function defaultShell() {
-  const s = loadSettings()
-  if (s.shell) return s.shell
-  // Prefer PowerShell on Windows; fall back to comspec.
-  return process.env.COMSPEC && /cmd\.exe$/i.test(process.env.COMSPEC)
-    ? 'powershell.exe'
-    : 'powershell.exe'
+  return resolveDefaultShell(process.platform, process.env, loadSettings())
 }
 
 function spawnPty() {
