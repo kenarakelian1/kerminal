@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💡 Ideas & open-ended discussion
+    url: https://github.com/kenarakelian1/kerminal/discussions/categories/ideas
+    about: Share ideas, ask questions, or discuss direction before filing a formal request.
