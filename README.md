@@ -20,6 +20,28 @@ transparency, and image/text clipboard support. Windows-first, built on Electron
 - **GPU rendering** via WebGL, Unicode 11, inline image protocol, search.
 - **Custom frameless titlebar** with window controls; settings persist to disk.
 
+## Install
+
+Download the latest build for your OS from the [Releases page](https://github.com/kenarakelian1/kerminal/releases/latest).
+
+### Windows
+Run `Kerminal-<version>-Setup.exe`. The build is unsigned, so SmartScreen may warn — click **More info → Run anyway**.
+
+### macOS
+Open the `.dmg` and drag Kerminal to Applications. The build is **unsigned**, so on first launch Gatekeeper will block it:
+
+- **Right-click the app → Open**, then confirm; or
+- If macOS says the app is "damaged", clear the quarantine flag:
+  ```bash
+  xattr -cr /Applications/Kerminal.app
+  ```
+
+macOS builds currently target **Apple Silicon (arm64)**. Intel/universal builds are a planned follow-up.
+
+### Linux
+- **AppImage** (recommended, auto-updates): `chmod +x Kerminal-<version>.AppImage && ./Kerminal-<version>.AppImage`
+- **Debian/Ubuntu** (`.deb`): `sudo dpkg -i kerminal_<version>_amd64.deb`. The `.deb` does **not** auto-update — download a newer `.deb` to upgrade.
+
 ## Run
 
 ```bash
