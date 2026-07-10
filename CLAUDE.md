@@ -128,8 +128,9 @@ non-zero exit makes electron-builder discard the extraction. Fixes (any one):
   to `…/winCodeSign/winCodeSign-2.6.0/` (the stable path electron-builder looks
   for), then re-run — it skips the failing extraction.
 
-No app icon is set yet (Electron default is used). Drop a `build/icon.ico` to
-brand the installer and exe.
+The app icon is `build/icon.ico` — a `K_` prompt mark (accent-blue on the dark
+app tile), used for the exe, taskbar, and installer. Regenerate it from
+`scripts/make-icon.py` if the brand changes.
 
 ## Auto-update
 

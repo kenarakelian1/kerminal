@@ -9,7 +9,7 @@ const api = window.kerminal
 // action.target is the id of an existing titlebar button to click after closing.
 const SLIDES = [
   {
-    icon: '▦',
+    icon: 'K_',
     title: 'Welcome to Kerminal',
     body: 'A Windows terminal built for AI coding. Here’s a 20-second tour of what it can do.',
     bullets: ['Themes & transparency', 'Clickable links', 'Image & text paste', 'Cross-machine settings sync']
