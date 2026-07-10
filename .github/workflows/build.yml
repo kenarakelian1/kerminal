@@ -12,9 +12,35 @@ permissions:
   contents: write # required to attach installers to releases on tags
 
 jobs:
-  windows:
-    name: Build Windows installer
-    runs-on: windows-latest
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            flag: "--win"
+            files: |
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
+          - os: macos-latest
+            name: macos
+            flag: "--mac"
+            files: |
+              dist/*.dmg
+              dist/*.zip
+              dist/*.zip.blockmap
+              dist/latest-mac.yml
+          - os: ubuntu-latest
+            name: linux
+            flag: "--linux"
+            files: |
+              dist/*.AppImage
+              dist/*.deb
+              dist/latest-linux.yml
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -25,34 +51,29 @@ jobs:
           node-version: 22
           cache: npm
 
-      # npm ci runs the postinstall (electron-builder install-app-deps),
-      # which rebuilds the node-pty native module against Electron.
+      # npm ci runs postinstall (electron-builder install-app-deps), which
+      # rebuilds node-pty against Electron for this runner's OS.
       - name: Install dependencies
         run: npm ci
 
       - name: Build (main/preload/renderer)
         run: npm run build
 
-      # GitHub-hosted Windows runners have symlink privileges, so the
-      # winCodeSign extraction that fails locally works here. Unsigned build.
-      - name: Package installer
-        run: npx electron-builder --win --publish never
+      - name: Package
+        run: npx electron-builder ${{ matrix.flag }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload installer artifact
+      - name: Upload installer artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: kerminal-windows-installer
-          path: dist/*.exe
+          name: kerminal-${{ matrix.name }}
+          path: ${{ matrix.files }}
           if-no-files-found: error
 
       - name: Attach to release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            dist/*.exe
-            dist/*.exe.blockmap
-            dist/latest.yml
+          files: ${{ matrix.files }}
