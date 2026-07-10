@@ -1,8 +1,8 @@
 # Kerminal
 
 A terminal built for AI coding — clickable links, full theme customization with
-transparency, and image/text clipboard support. Windows-first, built on Electron
-+ xterm.js + node-pty.
+transparency, and image/text clipboard support. Cross-platform (Windows, macOS,
+Linux), built on Electron + xterm.js + node-pty.
 
 ## Features (v1)
 
@@ -65,13 +65,16 @@ npm run package    # build a Windows installer (electron-builder)
 
 ```
 src/
-  main/      Electron main: transparent window, node-pty (PowerShell), IPC,
-             link opening, clipboard image save, settings store + theme presets.
+  main/      Electron main: transparent window, node-pty (PowerShell/zsh/bash),
+             IPC, link opening, clipboard image save, settings store + theme presets.
   preload/   contextBridge — the only surface the renderer can touch.
   renderer/  xterm.js terminal + addons, theming, settings drawer UI.
 ```
 
-Settings are stored at `%APPDATA%\kerminal\kerminal-settings.json`.
+Settings are stored in Electron's per-OS `userData` dir: Windows
+`%APPDATA%\kerminal\kerminal-settings.json`, macOS
+`~/Library/Application Support/kerminal/kerminal-settings.json`, Linux
+`~/.config/kerminal/kerminal-settings.json`.
 
 ## Roadmap
 

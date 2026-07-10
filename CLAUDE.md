@@ -28,8 +28,8 @@ npm run package  # electron-builder Windows installer
 src/
   main/
     index.js   Electron main: frameless transparent BrowserWindow, node-pty
-               (PowerShell) + IPC, shell.openExternal for links, clipboard
-               image save, window controls, settings/theme IPC.
+               (PowerShell/zsh/bash) + IPC, shell.openExternal for links,
+               clipboard image save, window controls, settings/theme IPC.
     store.js   Settings persistence (%APPDATA%/kerminal/kerminal-settings.json)
                and the built-in theme presets + resolveTheme().
     updater.js      electron-updater (GitHub provider) wiring; packaged-only
@@ -111,7 +111,7 @@ layout constants live in `shared/contract.js` (`REPO`).
 - **node-pty** is a native module; after changing the Electron version run
   `npm run rebuild`.
 
-## Packaging (Windows installer)
+## Packaging
 
 `npm run package` builds the Windows NSIS installer locally
 (`dist/Kerminal-<version>-Setup.exe`). macOS (`.dmg`/`.zip`) and Linux
