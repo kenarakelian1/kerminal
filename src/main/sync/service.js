@@ -19,7 +19,11 @@ export class SyncService {
     this.dir = join(app.getPath('userData'), 'config-repo')
   }
 
-  os() { return process.platform === 'win32' ? 'windows' : 'linux' }
+  os() {
+    if (process.platform === 'win32') return 'windows'
+    if (process.platform === 'darwin') return 'macos'
+    return 'linux'
+  }
   home() { return app.getPath('home') }
 
   isConfigured() {

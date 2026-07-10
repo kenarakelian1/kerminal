@@ -6,6 +6,7 @@ import {
 
 test('scope + repo constants', () => {
   expect(SCOPES.BASE).toBe('base')
+  expect(SCOPES.OS_MACOS).toBe('os:macos')
   expect(ITEM_FORMAT.JSON).toBe('json')
   expect(REPO.SECRETS).toBe('secrets.age')
   expect(REPO.ITEMS).toBe('items')
@@ -13,8 +14,10 @@ test('scope + repo constants', () => {
 
 test('layerOrder is base -> os -> machine', () => {
   expect(osScope('windows')).toBe('os:windows')
+  expect(osScope('macos')).toBe('os:macos')
   expect(machineScope('thinkpad')).toBe('machine:thinkpad')
   expect(layerOrder('linux', 'thinkpad')).toEqual(['base', 'os:linux', 'machine:thinkpad'])
+  expect(layerOrder('macos', 'mbp')).toEqual(['base', 'os:macos', 'machine:mbp'])
 })
 
 test('scopeDir maps colons to path-safe dashes', () => {
