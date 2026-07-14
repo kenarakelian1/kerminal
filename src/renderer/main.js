@@ -11,21 +11,38 @@ const api = window.kerminal
 installFocusGuard()
 
 const host = document.getElementById('terminal-host')
-const termCtx = createTerminal(host)
 
-initSettingsUI(termCtx).catch((err) => {
-  console.error('Failed to initialize settings UI:', err)
-})
+// Settings are loaded BEFORE the terminal is constructed. xterm measures its cell
+// from the font at construction and FitAddon derives cols/rows from that cell, so
+// constructing with placeholder metrics and applying the user's font afterwards
+// leaves the grid sized for the wrong cell. Nothing re-fits it — the host's own
+// size never changed, so the ResizeObserver never fires — and the terminal
+// overflows the window until a manual resize.
+async function boot() {
+  let state = null
+  try {
+    state = await api.settings.get()
+  } catch (err) {
+    console.error('Failed to load settings; falling back to xterm defaults:', err)
+  }
 
-try { initSyncUI() } catch (err) { console.error('Failed to initialize sync UI:', err) }
+  const termCtx = createTerminal(host, state?.settings)
 
-initUpdatesUI().catch((err) => console.error('Failed to initialize updates UI:', err))
+  // Keep focus in the terminal when clicking the empty viewport.
+  host.addEventListener('mousedown', () => termCtx.term.focus())
+  termCtx.term.focus()
 
-// Getting-started guide: auto-open on first run; always wire the reopen buttons.
-api.settings.get()
-  .then(({ settings }) => initGuide({ shouldAutoOpen: !settings.onboardingSeen }))
-  .catch((err) => { console.error('Failed to init guide:', err); initGuide({ shouldAutoOpen: false }) })
+  initSettingsUI(termCtx, state).catch((err) => {
+    console.error('Failed to initialize settings UI:', err)
+  })
 
-// Keep focus in the terminal when clicking the empty viewport.
-host.addEventListener('mousedown', () => termCtx.term.focus())
-window.addEventListener('load', () => termCtx.term.focus())
+  try { initSyncUI() } catch (err) { console.error('Failed to initialize sync UI:', err) }
+
+  initUpdatesUI().catch((err) => console.error('Failed to initialize updates UI:', err))
+
+  // Getting-started guide: auto-open on first run; always wire the reopen buttons.
+  // On a failed settings load, don't guess — leave it closed.
+  initGuide({ shouldAutoOpen: state ? !state.settings.onboardingSeen : false })
+}
+
+boot().catch((err) => console.error('Kerminal failed to start:', err))

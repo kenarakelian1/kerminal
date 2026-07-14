@@ -5,21 +5,20 @@ import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { ImageAddon } from '@xterm/addon-image'
 import { WebglAddon } from '@xterm/addon-webgl'
+import { termOptions } from './term-options.js'
 
 const api = window.kerminal
 
-export function createTerminal(host) {
+// `settings` must be the user's persisted settings, not a placeholder: xterm
+// measures its cell from the font at construction and FitAddon sizes cols/rows
+// from that measurement. See term-options.js.
+export function createTerminal(host, settings) {
   const term = new Terminal({
     allowProposedApi: true,        // required by unicode11 + image addons
     allowTransparency: true,       // let the CSS tint/opacity layer show through
-    cursorBlink: true,
-    cursorStyle: 'bar',
-    fontFamily: 'Cascadia Code, Consolas, monospace',
-    fontSize: 14,
-    lineHeight: 1.2,
-    scrollback: 5000,
     macOptionIsMeta: true,
-    theme: { background: 'rgba(0,0,0,0)' }
+    theme: { background: 'rgba(0,0,0,0)' },
+    ...termOptions(settings)
   })
 
   const fit = new FitAddon()
@@ -63,6 +62,11 @@ export function createTerminal(host) {
   const ro = new ResizeObserver(() => syncSize())
   ro.observe(host)
   requestAnimationFrame(syncSize)
+
+  // A font that resolves after first paint changes the cell size without changing
+  // the host's size, so the ResizeObserver never fires and the grid keeps the
+  // cols/rows measured against the fallback font. Refit once fonts settle.
+  document.fonts?.ready?.then(() => syncSize())
 
   wireClipboard(term)
   wireImageDrop(term, host)

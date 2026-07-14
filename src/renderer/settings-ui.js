@@ -1,4 +1,5 @@
 import { toast } from './terminal.js'
+import { termOptions } from './term-options.js'
 
 const api = window.kerminal
 
@@ -21,12 +22,9 @@ export function applyTheme(term, settings, theme) {
   root.setProperty('--accent', theme.cursor || theme.blue)
   root.setProperty('--opacity', String(opacity))
 
-  term.options.fontFamily = settings.fontFamily
-  term.options.fontSize = settings.fontSize
-  term.options.lineHeight = settings.lineHeight
-  term.options.cursorStyle = settings.cursorStyle
-  term.options.cursorBlink = settings.cursorBlink
-  term.options.scrollback = settings.scrollback
+  // Same derivation the constructor uses, so the metrics the terminal renders
+  // with always match the metrics it was measured against.
+  Object.assign(term.options, termOptions(settings))
 
   term.options.theme = {
     // Keep the canvas transparent so the CSS opacity layer drives translucency.
@@ -44,10 +42,16 @@ export function applyTheme(term, settings, theme) {
   }
 }
 
-export async function initSettingsUI(termCtx) {
+export async function initSettingsUI(termCtx, preloaded) {
   const { term, syncSize } = termCtx
-  state = await api.settings.get()
+  state = preloaded ?? await api.settings.get()
   applyTheme(term, state.settings, state.theme)
+  // The terminal is normally constructed from these same settings, so this
+  // changes no cell metrics. Refit anyway: if the two ever disagree (e.g. the
+  // preload failed and xterm's own defaults were used), the cols/rows measured
+  // at construction are stale and nothing else would notice — the host's size
+  // never changed, so the ResizeObserver stays silent.
+  requestAnimationFrame(() => syncSize())
 
   buildPresetOptions()
   buildColorGrid()
