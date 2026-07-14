@@ -9,7 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "postinstall": "electron-builder install-app-deps",
+    "postinstall": "node scripts/fix-electron.mjs && electron-builder install-app-deps",
     "rebuild": "electron-rebuild -f -w node-pty",
     "package": "electron-vite build && electron-builder --win",
     "test": "vitest run",
