@@ -57,6 +57,8 @@ src/
     styles.css      Tinted/opacity surface via `--opacity` + color-mix.
     terminal.js     xterm + addons (fit, web-links, search, unicode11, image,
                     webgl), PTY wiring, image-aware paste, drag-drop paths.
+    term-options.js Pure settings -> xterm-options derivation (unit-tested);
+                    the single source of truth for the cell metrics.
     settings-ui.js  applyTheme(), settings panel controls, persistence.
     sync-ui.js      Settings-sync control panel (status, config, machines, and
                     the Managed-files list: per-item state + inline drift resolve).
@@ -93,6 +95,21 @@ layout constants live in `shared/contract.js` (`REPO`).
   the next frame, so `FitAddon.fit()` must be deferred with
   `requestAnimationFrame` after changing `fontSize`/`lineHeight` — fitting
   synchronously measures stale cells and overflows the viewport.
+- **Construct the Terminal from the persisted settings, never a placeholder.**
+  xterm measures its cell from the font at construction and FitAddon derives
+  cols/rows from that cell, so `main.js` must `await api.settings.get()` *before*
+  `createTerminal(host, settings)`. The terminal used to be built with hardcoded
+  14px/1.2 metrics and fitted immediately, while the real settings arrived later
+  over IPC and were applied with no refit: measured 1100x720 / Consolas 16px,
+  that left the grid **61px wider and 72px taller than the window** (cols/rows
+  stale at 132x36 when only 123x32 fit) until a manual resize. Both the
+  constructor and `applyTheme()` go through `termOptions()` so they cannot
+  disagree.
+- **The ResizeObserver only sees the *host's* geometry.** Anything that changes
+  the *cell* size without resizing the host — a font swap, a font resolving after
+  first paint — will not fire it, and the grid silently keeps its old cols/rows.
+  Every such path needs its own refit (`document.fonts.ready`, the settings
+  drawer's `refit()`).
 - **Transparency**: the xterm canvas stays transparent (`allowTransparency`,
   theme background `rgba(0,0,0,0)`); the visible tint/opacity comes from the CSS
   `--opacity` layer on `#terminal-host`/`#titlebar`. Don't set an opaque xterm
@@ -110,6 +127,18 @@ layout constants live in `shared/contract.js` (`REPO`).
   and removed in 32+. On an Electron bump, switch to `webUtils.getPathForFile`.
 - **node-pty** is a native module; after changing the Electron version run
   `npm run rebuild`.
+- **Electron's installer stalls on Node 24.** `node_modules/electron/install.js`
+  downloads the zip fine, then extracts it with `extract-zip`/`yauzl` — which
+  silently stalls partway through the ~110MB archive: nothing throws, no promise
+  settles, the loop drains and the process exits **0**. npm sees a successful
+  postinstall, so you're left with a half-written `dist/` and no `path.txt`, and
+  `require('electron')` throws the misleading *"Electron failed to install
+  correctly, please delete node_modules/electron and try installing again"* —
+  reinstalling reproduces it exactly. It is **not** antivirus and **not** a bad
+  download (the cached zip's sha256 verifies). `scripts/fix-electron.mjs` (wired
+  into `postinstall`) re-extracts with the platform's native unzip and writes
+  `path.txt`; it's a silent no-op when Electron is healthy. CI pins **Node 22**,
+  where the stock installer works.
 
 ## Packaging
 
