@@ -6,6 +6,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { ImageAddon } from '@xterm/addon-image'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { termOptions } from './term-options.js'
+import { parseOsc7Cwd } from './osc7.js'
 
 const api = window.kerminal
 
@@ -39,6 +40,18 @@ export function createTerminal(host, settings) {
   }))
 
   term.open(host)
+
+  // OSC 7 (ESC]7;file://HOST/PATH ESC\) — the shell reports its cwd on every
+  // prompt (installed by main/shell-integration.js). Show it in the titlebar.
+  const cwdEl = document.getElementById('title-cwd')
+  term.parser.registerOscHandler(7, (payload) => {
+    const cwd = parseOsc7Cwd(payload)
+    if (cwd) {
+      if (cwdEl) { cwdEl.textContent = cwd; cwdEl.title = cwd }
+      document.title = `${cwd} — Kerminal`
+    }
+    return true   // handled
+  })
 
   // WebGL renderer for speed; gracefully degrade if the context is lost.
   try {
