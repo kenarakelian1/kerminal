@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage } from 'electron'
 import { join, dirname } from 'path'
-import { tmpdir, hostname } from 'os'
+import { tmpdir } from 'os'
 import { writeFileSync, mkdirSync, existsSync } from 'fs'
 import * as pty from 'node-pty'
 import {
@@ -34,7 +34,7 @@ function spawnPty() {
   // any failure here must never stop the shell from spawning.
   let integ = { args: [], env: {}, files: [] }
   try {
-    const intgDir = join(tmpdir(), 'kerminal-shellint')
+    const intgDir = join(app.getPath('userData'), 'shell-integration')
     integ = buildIntegration(shellPath, process.platform, { tmpDir: intgDir, env: process.env })
     for (const f of integ.files) {
       mkdirSync(dirname(f.path), { recursive: true })
@@ -51,6 +51,7 @@ function spawnPty() {
       cols: 80,
       rows: 24,
       cwd: app.getPath('home'),
+      // integ.env must never set TERM — it is spread last and would clobber it.
       env: { ...process.env, TERM: 'xterm-256color', ...integ.env }
     })
     console.log('[kerminal] PTY spawned, pid=', ptyProcess.pid)

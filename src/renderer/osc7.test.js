@@ -26,3 +26,9 @@ test('malformed / empty input returns null', () => {
   expect(parseOsc7Cwd(undefined)).toBeNull()
   expect(parseOsc7Cwd('file://HOST')).toBeNull()   // no path portion
 })
+
+test('decodes the exact payloads the shell hooks emit', () => {
+  expect(parseOsc7Cwd('file://DESKTOP/C:/Users/Ken')).toBe('C:\\Users\\Ken')   // PowerShell (\\ -> /)
+  expect(parseOsc7Cwd('file://host/home/ken/proj')).toBe('/home/ken/proj')      // bash / zsh $PWD
+  expect(parseOsc7Cwd('file://localhost/home/ken')).toBe('/home/ken')           // HOSTNAME/HOST fallback
+})
