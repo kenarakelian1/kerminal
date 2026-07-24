@@ -19,7 +19,8 @@ function powershell() {
     '$__korig=$function:prompt',
     'function global:prompt {',
     "  $p=$executionContext.SessionState.Path.CurrentLocation.Path.Replace('\\','/')",
-    '  [Console]::Write("$e]7;file://$env:COMPUTERNAME/$p$e\\")',
+    '  $h=[System.Environment]::MachineName',
+    '  [Console]::Write("$e]7;file://$h/$p$e\\")',
     '  if ($__korig) { & $__korig } else { "PS $($executionContext.SessionState.Path.CurrentLocation.Path)> " }',
     '}'
   ].join('\n')
@@ -43,23 +44,32 @@ function bash(tmpDir) {
   return { args: ['--rcfile', path], env: {}, files: [{ path, content }] }
 }
 
-// zsh: point ZDOTDIR at a temp dir. Its .zshenv restores the real ZDOTDIR and
-// sources the user's .zshenv; its .zshrc sources the user's .zshrc then hooks
-// precmd to emit OSC 7. The original ZDOTDIR is passed through so nothing of the
-// user's config is lost.
+// zsh: point ZDOTDIR at a temp dir. Its .zshenv sources the user's real .zshenv
+// (restoring ZDOTDIR only for that source) then re-points ZDOTDIR back at our
+// temp dir so zsh sources our .zshrc next; that .zshrc restores the real
+// ZDOTDIR, sources the user's .zshrc, then hooks precmd to emit OSC 7. The
+// original ZDOTDIR is passed through so nothing of the user's config is lost.
 function zsh(tmpDir, env) {
   const dir = `${tmpDir}/kerminal-zsh`
   const orig = env.ZDOTDIR || ''
-  const restore = [
-    'if [ -n "$__KERMINAL_ZDOTDIR_ORIG" ]; then export ZDOTDIR="$__KERMINAL_ZDOTDIR_ORIG"; else unset ZDOTDIR; fi'
-  ].join('\n')
   const zshenv = [
-    restore,
-    '[ -f "${ZDOTDIR:-$HOME}/.zshenv" ] && . "${ZDOTDIR:-$HOME}/.zshenv"',
+    "# Kerminal zsh integration: source the user's real .zshenv, then keep ZDOTDIR",
+    '# pointed at our temp dir so zsh sources our .zshrc (with the OSC 7 hook) next.',
+    '__k_tmp="$ZDOTDIR"',
+    '__k_orig="${__KERMINAL_ZDOTDIR_ORIG:-$HOME}"',
+    'if [ -f "$__k_orig/.zshenv" ]; then',
+    '  ZDOTDIR="$__k_orig"',
+    '  . "$__k_orig/.zshenv"',
+    'fi',
+    '[ "$ZDOTDIR" = "$__k_orig" ] && ZDOTDIR="$__k_tmp"',
     ''
   ].join('\n')
   const zshrc = [
-    '[ -f "${ZDOTDIR:-$HOME}/.zshrc" ] && . "${ZDOTDIR:-$HOME}/.zshrc"',
+    "# Kerminal zsh integration: restore the real ZDOTDIR, source the user's real",
+    '# .zshrc, then install the OSC 7 precmd hook.',
+    '__k_orig="${__KERMINAL_ZDOTDIR_ORIG:-$HOME}"',
+    'ZDOTDIR="$__k_orig"',
+    '[ -f "$__k_orig/.zshrc" ] && . "$__k_orig/.zshrc"',
     "__kerminal_osc7() { printf '\\033]7;file://%s%s\\033\\\\' \"${HOST:-localhost}\" \"$PWD\"; }",
     'autoload -Uz add-zsh-hook 2>/dev/null && add-zsh-hook precmd __kerminal_osc7 || precmd_functions+=(__kerminal_osc7)',
     ''

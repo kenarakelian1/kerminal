@@ -43,6 +43,9 @@ test('zsh: ZDOTDIR temp dir preserves the original ZDOTDIR and hooks precmd', ()
   expect(zshrc.content).toContain(OSC7)
   expect(zshrc.content).toContain('precmd')
   expect(zshenv.content).toContain('__KERMINAL_ZDOTDIR_ORIG')
+  expect(zshrc.content).toContain('__KERMINAL_ZDOTDIR_ORIG')   // restore happens in .zshrc
+  expect(zshrc.content).toContain('.zshrc')                    // sources the user's real .zshrc
+  expect(zshenv.content).toContain('__k_tmp')                  // .zshenv re-points ZDOTDIR back to temp
 })
 
 test('zsh with no original ZDOTDIR passes an empty marker', () => {
