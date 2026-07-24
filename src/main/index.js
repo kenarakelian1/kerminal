@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage } from 'electron'
-import { join } from 'path'
-import { tmpdir } from 'os'
+import { join, dirname } from 'path'
+import { tmpdir, hostname } from 'os'
 import { writeFileSync, mkdirSync, existsSync } from 'fs'
 import * as pty from 'node-pty'
 import {
@@ -10,6 +10,7 @@ import { registerSyncIpc } from './sync-ipc.js'
 import { createTray, setLaunchOnLogin } from './tray.js'
 import { initAutoUpdate, checkForUpdates, installUpdate } from './updater.js'
 import { resolveDefaultShell } from './shell.js'
+import { buildIntegration } from './shell-integration.js'
 
 let mainWindow = null
 let ptyProcess = null
@@ -27,13 +28,30 @@ function spawnPty() {
   }
   const shellPath = defaultShell()
   console.log('[kerminal] spawning PTY:', shellPath)
+
+  // OSC 7 shell integration: inject an invisible prompt hook so the shell
+  // reports its cwd, which the renderer shows in the titlebar. Best-effort —
+  // any failure here must never stop the shell from spawning.
+  let integ = { args: [], env: {}, files: [] }
   try {
-    ptyProcess = pty.spawn(shellPath, [], {
+    const intgDir = join(tmpdir(), 'kerminal-shellint')
+    integ = buildIntegration(shellPath, process.platform, { tmpDir: intgDir, env: process.env })
+    for (const f of integ.files) {
+      mkdirSync(dirname(f.path), { recursive: true })
+      writeFileSync(f.path, f.content)
+    }
+  } catch (err) {
+    console.error('[kerminal] shell-integration setup failed (continuing without cwd):', err)
+    integ = { args: [], env: {}, files: [] }
+  }
+
+  try {
+    ptyProcess = pty.spawn(shellPath, integ.args, {
       name: 'xterm-256color',
       cols: 80,
       rows: 24,
       cwd: app.getPath('home'),
-      env: { ...process.env, TERM: 'xterm-256color' }
+      env: { ...process.env, TERM: 'xterm-256color', ...integ.env }
     })
     console.log('[kerminal] PTY spawned, pid=', ptyProcess.pid)
   } catch (err) {
