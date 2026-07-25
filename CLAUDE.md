@@ -35,6 +35,9 @@ src/
     updater.js      electron-updater (GitHub provider) wiring; packaged-only
                     auto-check/download, manual check, quitAndInstall.
     update-status.js Pure autoUpdater-event -> UI-status reducer (unit-tested).
+    shell-integration.js  Pure per-shell OSC 7 prompt-hook builder (PowerShell/
+                    bash/zsh) so the shell reports its cwd to the titlebar
+                    (unit-tested); files written + args/env merged in spawnPty.
   preload/
     index.js   contextBridge `window.kerminal` — the ONLY surface the renderer
                may touch (pty, links, clipboard, settings, window).
@@ -56,7 +59,8 @@ src/
                     modal markup. CSP lives here.
     styles.css      Tinted/opacity surface via `--opacity` + color-mix.
     terminal.js     xterm + addons (fit, web-links, search, unicode11, image,
-                    webgl), PTY wiring, image-aware paste, drag-drop paths.
+                    webgl), PTY wiring, image-aware paste, drag-drop paths,
+                    OSC 7 handler -> current directory in the titlebar.
     term-options.js Pure settings -> xterm-options derivation (unit-tested);
                     the single source of truth for the cell metrics.
     settings-ui.js  applyTheme(), settings panel controls, persistence.
@@ -65,6 +69,7 @@ src/
     onboarding.js   First-run getting-started guide (welcome modal + carousel);
                     auto-opens once, reopenable from titlebar `?` / Settings.
     carousel.js     Pure carousel index reducer (unit-tested, DOM-free).
+    osc7.js         Pure OSC 7 payload -> cwd path decoder (unit-tested).
     focus-guard.js  Swallows the first click after the window regains focus.
     updates-ui.js   Update-ready banner + Settings "About" (version, check,
                     live status). Renders the status the main process pushes.
@@ -127,6 +132,17 @@ layout constants live in `shared/contract.js` (`REPO`).
   and removed in 32+. On an Electron bump, switch to `webUtils.getPathForFile`.
 - **node-pty** is a native module; after changing the Electron version run
   `npm run rebuild`.
+- **OSC 7 shell integration (cwd -> titlebar)** is injected via spawn args/env in
+  `shell-integration.js`, never echoed into the buffer. PowerShell is delivered
+  with `-EncodedCommand` (base64 UTF-16LE) to sidestep quoting, and wraps the
+  existing `prompt` so a user's prompt is preserved. **zsh is the trap:** zsh
+  re-resolves `ZDOTDIR` before *each* startup file, so the temp `.zshenv` must
+  leave `ZDOTDIR` pointed at our temp dir (restoring the user's only long enough
+  to source their real `.zshenv`) — restoring it in `.zshenv` makes zsh find the
+  user's real `.zshrc` and our OSC 7 `precmd` hook never installs. The restore
+  belongs at the top of the temp `.zshrc`. Integration files live under
+  `app.getPath('userData')`, not `os.tmpdir()` — they're sourced by the shell, so
+  a shared `/tmp` would be a local-code-injection vector.
 - **Electron's installer stalls on Node 24.** `node_modules/electron/install.js`
   downloads the zip fine, then extracts it with `extract-zip`/`yauzl` — which
   silently stalls partway through the ~110MB archive: nothing throws, no promise
