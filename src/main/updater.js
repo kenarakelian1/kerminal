@@ -34,17 +34,20 @@ export function initAutoUpdate(getWindow) {
 }
 
 // Manual "Check for updates" from the About panel. Returns an immediate status;
-// further progress arrives via the 'update:status' events wired above.
-export async function checkForUpdates() {
+// further progress (and the terminal available/not-available/error) arrives via
+// the 'update:status' events wired above.
+//
+// Do NOT await autoUpdater.checkForUpdates(): the terminal update-available /
+// update-not-available event fires *during* that call, so awaiting it and then
+// returning 'checking' makes the renderer render this stale ack last — clobbering
+// the real result and leaving the panel stuck on "Checking for updates…". Fire it
+// and let the events drive the UI, exactly like the launch check above.
+export function checkForUpdates() {
   if (!app.isPackaged) {
     return { state: 'error', message: 'Updates are only available in the installed app.' }
   }
-  try {
-    await autoUpdater.checkForUpdates()
-    return { state: 'checking' }
-  } catch (err) {
-    return toStatus('error', err)
-  }
+  autoUpdater.checkForUpdates().catch((err) => send(toStatus('error', err)))
+  return { state: 'checking' }
 }
 
 export function installUpdate() {
