@@ -13,3 +13,14 @@ export function parseOsc7Cwd(payload) {
   if (/^\/[A-Za-z]:/.test(path)) path = path.slice(1).replace(/\//g, '\\')   // "/C:/x" -> "C:\x"
   return path || null
 }
+
+// Short label for a cwd: just the last directory. The full path is too wide for
+// the Windows taskbar/alt-tab chooser, which truncates it to "C:\Users\Ken\Docum…"
+// and makes every window look identical.
+export function cwdLabel(path) {
+  if (typeof path !== 'string' || !path) return ''
+  const trimmed = path.replace(/[\\/]+$/, '')            // drop trailing separators
+  if (!trimmed) return path[0] === '/' ? '/' : path      // posix root "/"
+  if (/^[A-Za-z]:$/.test(trimmed)) return `${trimmed}\\` // drive root "C:\"
+  return trimmed.split(/[\\/]/).pop() || trimmed
+}

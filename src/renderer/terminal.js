@@ -6,7 +6,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { ImageAddon } from '@xterm/addon-image'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { termOptions } from './term-options.js'
-import { parseOsc7Cwd } from './osc7.js'
+import { parseOsc7Cwd, cwdLabel } from './osc7.js'
 
 const api = window.kerminal
 
@@ -47,8 +47,11 @@ export function createTerminal(host, settings) {
   term.parser.registerOscHandler(7, (payload) => {
     const cwd = parseOsc7Cwd(payload)
     if (cwd) {
-      if (cwdEl) { cwdEl.textContent = cwd; cwdEl.title = cwd }
-      document.title = `${cwd} — Kerminal`
+      // Show only the last directory — the full path is unreadable once the
+      // Windows taskbar/alt-tab chooser truncates it. Full path on hover.
+      const label = cwdLabel(cwd)
+      if (cwdEl) { cwdEl.textContent = label; cwdEl.title = cwd }
+      document.title = `${label} — Kerminal`
     }
     return true   // handled
   })

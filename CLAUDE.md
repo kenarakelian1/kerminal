@@ -60,7 +60,8 @@ src/
     styles.css      Tinted/opacity surface via `--opacity` + color-mix.
     terminal.js     xterm + addons (fit, web-links, search, unicode11, image,
                     webgl), PTY wiring, image-aware paste, drag-drop paths,
-                    OSC 7 handler -> current directory in the titlebar.
+                    OSC 7 handler -> current directory in the titlebar (last
+                    segment only; full path on hover).
     term-options.js Pure settings -> xterm-options derivation (unit-tested);
                     the single source of truth for the cell metrics.
     settings-ui.js  applyTheme(), settings panel controls, persistence.
@@ -69,7 +70,8 @@ src/
     onboarding.js   First-run getting-started guide (welcome modal + carousel);
                     auto-opens once, reopenable from titlebar `?` / Settings.
     carousel.js     Pure carousel index reducer (unit-tested, DOM-free).
-    osc7.js         Pure OSC 7 payload -> cwd path decoder (unit-tested).
+    osc7.js         Pure OSC 7 payload -> cwd path decoder + `cwdLabel()` short
+                    display label (unit-tested).
     focus-guard.js  Swallows the first click after the window regains focus.
     updates-ui.js   Update-ready banner + Settings "About" (version, check,
                     live status). Renders the status the main process pushes.
