@@ -200,6 +200,22 @@ Per-platform update manifests (`latest.yml`, `latest-mac.yml`, `latest-linux.yml
 are attached to each release by CI; the macOS `.zip` and the Linux `.AppImage`
 self-update, but the Linux `.deb` does not (apt-managed).
 
+**Don't publish the release before the assets land.** A published release with no
+`latest.yml` makes every installed client fail its update check with a confusing
+`404 … Please double check that your authentication token is correct` (the 404 is
+really "asset missing", not an auth problem). Push the tag, confirm the CI run
+actually started, and let it create/populate the release — or write the notes into
+a **draft** and let CI publish it. Note that drafting is not a durable hold:
+`softprops/action-gh-release` sets `draft: false` when it attaches files, so the
+next successful build publishes whatever draft exists for that tag.
+
+**If no CI run appears after pushing a tag**, check
+[githubstatus.com](https://www.githubstatus.com) before debugging the workflow —
+during an Actions incident, webhook triggers get throttled and pushes silently
+create no run at all. `gh workflow run build.yml --ref vX.Y.Z` dispatches the same
+build manually, and `refs/tags/v*` still satisfies the attach step's condition, so
+a dispatched run releases identically to a pushed tag.
+
 ## Verifying changes
 
 `npm run build` catches compile errors. To confirm the PTY actually works, check
